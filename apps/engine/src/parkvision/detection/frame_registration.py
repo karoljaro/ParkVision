@@ -45,6 +45,7 @@ IDENTITY = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
 MAX_SCALE_CHANGE = 0.005
 MAX_ROTATION_DEGREES = 0.75
 CORNER_REFINEMENT_RADIUS_PX = 3
+_NON_INDEPENDENT_FEATURES = "non_independent_validation_features"
 
 
 def _translation_limit(width, height):
@@ -638,7 +639,11 @@ def register_background(
         limit_displacement=True,
         local_matches=local_matches,
     )
-    if result.accepted or result.failure_reasons == ("camera_view_changed",):
+    if (
+        result.accepted
+        or result.reason == _NON_INDEPENDENT_FEATURES
+        or result.failure_reasons == ("camera_view_changed",)
+    ):
         return result
     # Points can move beyond the local search after a real camera change.
     # Global matches may diagnose that change only when every other check holds.
@@ -650,9 +655,12 @@ def register_background(
         limit_displacement=False,
         local_matches=local_matches,
     )
-    return (
-        diagnostic if diagnostic.failure_reasons == ("camera_view_changed",) else result
-    )
+    if (
+        diagnostic.reason == _NON_INDEPENDENT_FEATURES
+        or diagnostic.failure_reasons == ("camera_view_changed",)
+    ):
+        return diagnostic
+    return result
 
 
 def _register_automatic(
@@ -713,21 +721,32 @@ def _register_automatic(
         )
         cs, ct = _refine(gray, src_gray, cs, ct, cr, local_matches=check_matches)
         cs, ct = _distinct_points(cs, ct)
+        source, target = np.vstack((source, cs)), np.vstack((target, ct))
+        provenance = (
+            "spatial_holdout_plus_disjoint_regions_same_features_"
+            "not_independent_ground_truth"
+        )
+        # The FIT pool already includes its spatial holdout. The two pools
+        # were separated internally, so any loss in the joint check is a conflict.
+        distinct_source, _ = _distinct_points(source, target)
+        if len(distinct_source) != len(source):
+            return Registration(
+                False,
+                _NON_INDEPENDENT_FEATURES,
+                raw_matches=raw,
+                refined_matches=len(source),
+                provenance=provenance,
+            )
         if len(cs) < 6:
             return Registration(
                 False,
                 "insufficient_additional_validation",
                 raw_matches=raw,
-                refined_matches=len(source) + len(cs),
+                refined_matches=len(source),
             )
         check = np.concatenate((check, np.ones(len(cs), bool)))
         groups = np.concatenate(
             (groups, np.full(len(cs), "additional_mask", dtype=object))
-        )
-        source, target = np.vstack((source, cs)), np.vstack((target, ct))
-        provenance = (
-            "spatial_holdout_plus_disjoint_regions_same_features_"
-            "not_independent_ground_truth"
         )
     fit = ~check
     if fit.sum() < 25:

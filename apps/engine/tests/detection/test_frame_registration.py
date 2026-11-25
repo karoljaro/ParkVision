@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
+from parkvision.detection import frame_registration
 from parkvision.detection.frame_registration import (
     _orb_matches,
     _refine,
@@ -243,6 +244,91 @@ def test_fit_and_validation_masks_cannot_reuse_the_same_pixels():
     mask = np.full(reference.shape[:2], 255, np.uint8)
     with pytest.raises(ValueError):
         register_background(reference, source, mask, validation_mask=mask.copy())
+
+
+def test_adjacent_disjoint_masks_can_refine_to_the_same_corner(monkeypatch):
+    pixels = np.random.default_rng(17).integers(0, 256, (480, 640), np.uint8)
+    image = cv2.cvtColor(cv2.GaussianBlur(pixels, (5, 5), 0), cv2.COLOR_GRAY2BGR)
+    _, x = np.indices(pixels.shape)
+    fit = np.uint8((x // 30 % 2 == 0) * 255)
+    check = 255 - fit
+
+    def reject_estimation(*args, **kwargs):
+        pytest.fail("Conflicting evidence reached RANSAC")
+
+    monkeypatch.setattr(cv2, "estimateAffinePartial2D", reject_estimation)
+    result = register_background(image, image, fit, validation_mask=check)
+
+    assert not result.accepted
+    assert result.reason == "non_independent_validation_features"
+    assert result.matrix is None
+    assert result.correspondences == ()
+
+
+@pytest.mark.parametrize(
+    ("group", "distances", "check_limit", "diagnostic_only"),
+    [
+        ("spatial_holdout", (11.99, 12.00), None, False),
+        ("spatial_holdout", (12.00, 11.99), None, False),
+        ("spatial_holdout", (12.00, 12.00), None, False),
+        ("fit", (11.99, 12.00), None, False),
+        ("fit", (12.00, 11.99), None, False),
+        ("fit", (12.00, 12.00), None, False),
+        ("fit", (11.99, 12.00), 4, False),
+        ("fit", (12.00, 11.99), None, True),
+    ],
+)
+def test_cross_mask_separation_is_applied_after_refining_each_image(
+    monkeypatch, group, distances, check_limit, diagnostic_only
+):
+    image = np.zeros((480, 640, 3), np.uint8)
+    y, x = np.indices(image.shape[:2])
+    fit_mask = np.uint8(((x // 100 + y // 100) % 2 == 0) * 255)
+    check_mask = 255 - fit_mask
+    fit, check = [], []
+    for y in range(50, 451, 100):
+        for x in range(50, 551, 100):
+            pool = fit if fit_mask[y, x] else check
+            pool.extend((x + dx, y + dy) for dx in (-18, 18) for dy in (-18, 18))
+    fit = np.float64(fit)
+    anchor = (32, 32) if group == "spatial_holdout" else (68, 32)
+    check = np.float64([*check[:check_limit], (anchor[0] + 16, anchor[1])])
+    passes = []
+
+    def orb(_reference, _image, mask, *, limit_displacement):
+        if mask is check_mask:
+            return check, check, 1.0
+        passes.append(limit_displacement)
+        if diagnostic_only and limit_displacement:
+            return fit[:0], fit[:0], 1.0
+        return fit, fit, 1.0
+
+    def refine(_reference, _image, source, target, _ratio, *, local_matches):
+        if source is fit:
+            return source, target
+        source, target = source.copy(), target.copy()
+        source[-1, 0] = anchor[0] + distances[0]
+        target[-1, 0] = anchor[0] + distances[1]
+        return source, target
+
+    monkeypatch.setattr(frame_registration, "_orb_matches", orb)
+    monkeypatch.setattr(frame_registration, "_refine", refine)
+    result = register_background(image, image, fit_mask, validation_mask=check_mask)
+
+    assert passes == ([True, False] if diagnostic_only else [True])
+    if min(distances) < 12:
+        assert not result.accepted
+        assert result.reason == "non_independent_validation_features"
+        assert result.refined_matches == len(fit) + len(check)
+        assert result.matrix is None
+        assert result.correspondences == ()
+    else:
+        assert result.accepted, result
+        assert len(result.correspondences) == len(fit) + len(check)
+        assert any(
+            p["reference"] == anchor and p["group"] == group
+            for p in result.correspondences
+        )
 
 
 def test_operator_points_preserve_provenance_and_verify_unused_points():
