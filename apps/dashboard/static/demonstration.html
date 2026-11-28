@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkVision · Odtwarzanie demonstracyjne</title>
+  <link rel="stylesheet" href="/demonstration.css">
+  <script type="module" src="/demonstration.js"></script>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="brand" href="/demo"><span aria-hidden="true">P</span> ParkVision</a>
+      <a class="operator-link" href="/">Panel operatora <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main>
+    <div class="title">
+      <div>
+        <h1>Odtwarzanie demonstracyjne</h1>
+        <p id="camera">Kamera parkingu</p>
+      </div>
+      <p class="disclosure">Geometria robocza. Dostępność miejsc niepotwierdzona.</p>
+    </div>
+    <div class="layout">
+      <section class="monitor" aria-labelledby="preview-heading">
+        <div class="panel-heading">
+          <h2 id="preview-heading">Podgląd nagrania</h2>
+          <span id="status" class="status" role="status">Łączenie</span>
+        </div>
+        <div class="picture">
+          <img id="frame" alt="Klatka nagrania z obrysami miejsc i wykrytymi pojazdami" hidden>
+          <p id="placeholder">Czekam na pierwszą klatkę</p>
+        </div>
+        <div class="timeline">
+          <p id="clip">—</p>
+          <time id="pts">—</time>
+        </div>
+        <div class="legend" aria-label="Legenda obrazu">
+          <span class="free">Wolne</span><span class="occupied">Zajęte</span>
+          <span class="held">Podtrzymane</span><span class="unknown">Nieznane</span>
+          <span class="detected">Wykryty pojazd</span>
+        </div>
+      </section>
+      <section class="results" aria-labelledby="slots-heading">
+        <div class="panel-heading">
+          <h2 id="slots-heading">Stanowiska</h2>
+          <span id="model" class="model"></span>
+        </div>
+        <ol id="slots" class="slots"></ol>
+        <p id="slots-placeholder" class="empty">Wyniki pojawią się po rozpoczęciu odtwarzania.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

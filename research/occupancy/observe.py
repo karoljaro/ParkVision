@@ -14,23 +14,18 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# Running this research script needs the owning engine's existing domain models.
-ENGINE_SOURCE = Path(__file__).resolve().parents[2] / "apps/engine/src"
-if ENGINE_SOURCE.is_dir():
-    sys.path.insert(0, str(ENGINE_SOURCE))
-# Support both direct execution from any cwd and package imports. The ConvNeXt
-# adapter imports the existing training implementation by package name.
-REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-
-from parkvision.capture.frame import Frame  # noqa: E402
-from parkvision.configuration import (  # noqa: E402
+from parkvision.capture.frame import Frame
+from parkvision.configuration import (
     ParkingConfiguration,
     load_configuration,
 )
-from parkvision.domain.slot_projection import SlotProjection  # noqa: E402
-from parkvision.domain.types import CameraId  # noqa: E402
+from parkvision.domain.slot_projection import SlotProjection
+from parkvision.domain.types import CameraId
+
+# Retain direct script invocation for historical commands. Engine imports use
+# the installed package in either invocation mode.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from research.occupancy.models import MODEL_CHOICES, load_models  # noqa: E402
 from research.occupancy.rules import (  # noqa: E402

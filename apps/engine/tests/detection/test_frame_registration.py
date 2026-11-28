@@ -295,7 +295,7 @@ def test_cross_mask_separation_is_applied_after_refining_each_image(
     check = np.float64([*check[:check_limit], (anchor[0] + 16, anchor[1])])
     passes = []
 
-    def orb(_reference, _image, mask, *, limit_displacement):
+    def orb(_reference, _image, mask, *, limit_displacement, features):
         if mask is check_mask:
             return check, check, 1.0
         passes.append(limit_displacement)
@@ -329,6 +329,38 @@ def test_cross_mask_separation_is_applied_after_refining_each_image(
             p["reference"] == anchor and p["group"] == group
             for p in result.correspondences
         )
+
+
+def test_orb_features_are_reused_only_for_the_same_mask(monkeypatch):
+    from parkvision.detection import frame_registration
+
+    reference = cv2.cvtColor(_texture(), cv2.COLOR_BGR2GRAY)
+    image = np.roll(reference, 5, axis=1)
+    fit = np.full(reference.shape, 255, np.uint8)
+    check = fit.copy()
+    check[: reference.shape[0] // 2] = 0
+    calls = []
+    extract = frame_registration._orb_features
+
+    def counted(reference, image, mask):
+        calls.append(id(mask))
+        return extract(reference, image, mask)
+
+    expected = [
+        _orb_matches(reference, image, fit, limit_displacement=bounded)
+        for bounded in (True, False)
+    ]
+    monkeypatch.setattr(frame_registration, "_orb_features", counted)
+    features = {}
+    for bounded, (src, dst, ratio) in zip((True, False), expected, strict=True):
+        cached = _orb_matches(
+            reference, image, fit, limit_displacement=bounded, features=features
+        )
+        np.testing.assert_array_equal(cached[0], src)
+        np.testing.assert_array_equal(cached[1], dst)
+        assert cached[2] == ratio
+    _orb_matches(reference, image, check, features=features)
+    assert calls == [id(fit), id(check)]
 
 
 def test_operator_points_preserve_provenance_and_verify_unused_points():

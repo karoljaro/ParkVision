@@ -2,17 +2,12 @@
 
 import argparse
 import json
-import sys
 from dataclasses import asdict
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
-ENGINE_SOURCE = Path(__file__).resolve().parents[2] / "apps/engine/src"
-if ENGINE_SOURCE.is_dir():
-    sys.path.insert(0, str(ENGINE_SOURCE))
-
-from parkvision.domain.temporal_occupancy import (  # noqa: E402
+from parkvision.domain.temporal_occupancy import (
     SlotObservation,
     StreamKey,
     TemporalPolicy,

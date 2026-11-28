@@ -40,6 +40,10 @@ Otwórz [panel](http://127.0.0.1:8765/) lub [bieżący stan JSON](http://127.0.0
 
 Dla RTSP użyj odpowiednich parametrów runnera, zatwierdzonej geometrii tej kamery i zatwierdzonej referencji widoku. Adapter pozostaje taki sam. Nie kopiuj konfiguracji syntetycznej jako geometrii rzeczywistej kamery. [Instrukcja runnera i Camera Integrity](../engine/docs/live-occupancy.md)
 
+## Odtwarzanie z roboczą geometrią
+
+Otwórz [panel demonstracyjny](http://127.0.0.1:8765/demo). Po zainstalowaniu silnika w środowisku Occupancy uruchom odtwarzacz z tym samym katalogiem wyników. Użyj `research/paint-segmentation/.venv/bin/python -m research.occupancy.demo --help` z katalogu repozytorium, aby wyświetlić wymagane argumenty. Panel pobiera próbkę z `GET /api/v1/demonstration` i pokazuje obraz, PTS oraz estymaty jako jedną całość po zdekodowaniu klatki. Publikacja jest ważna przez 8 s. Panel usuwa próbkę po wygaśnięciu lub odebraniu stanu końcowego. [Instalacja silnika w środowisku Occupancy](../../research/occupancy/README.md#uruchomienie) · [Parametry odtwarzacza](../engine/docs/live-occupancy.md#odtwarzanie-demonstracyjne)
+
 ## Stan i ważność
 
 - **Na żywo** oznacza zdrowe źródło RTSP i aktualną zgodność widoku. Miejsce zwiększa licznik wolnych wyłącznie wtedy, gdy runner oznaczył je `confirmed/free`, a publikacja, dowód widoku i dowód miejsca są ważne. Potwierdzone zajęte podlegają tym samym terminom. Przeterminowana obserwacja ma status nieaktualny.

@@ -51,6 +51,12 @@ class VideoFileSource:
 
     capture_start denotes PTS zero. Processing is synchronous, so a slow
     consumer leaves unread frames in the file rather than in a memory queue.
+    Qualified consumers validate every BGR image. Sampling may avoid retrieving
+    skipped images, but every grabbed frame still needs a valid PTS.
+    By default the rate is a maximum: each selection starts a new interval.
+    The demo can opt into a fixed grid anchored to PTS zero.
+    OpenCV supplies no separate clean-end signal. EOF requires at least one
+    frame and agreement with the backend's positive, integral frame count.
     """
 
     time_source = VIDEO_CLOCK
@@ -62,14 +68,20 @@ class VideoFileSource:
         capture_start: datetime,
         *,
         sample_hz: float | None = None,
+        sampling: Literal["max_rate", "pts_grid"] = "max_rate",
+        validate_skipped_frames: bool = True,
     ) -> None:
         if capture_start.utcoffset() is None:
             raise ValueError("Video capture_start must include a UTC offset")
         _validate_rate(sample_hz)
+        if sampling not in ("max_rate", "pts_grid"):
+            raise ValueError("Unsupported video sampling mode")
         self.path = Path(path)
         self.camera_id = camera_id
         self.capture_start = capture_start.astimezone(timezone.utc)
         self.sample_hz = sample_hz
+        self.sampling = sampling
+        self.validate_skipped_frames = validate_skipped_frames
         self._closed = False
 
     def close(self) -> None:
@@ -92,6 +104,9 @@ class VideoFileSource:
                 )
                 return
             expected = capture.get(cv2.CAP_PROP_FRAME_COUNT)
+            count_known = (
+                isfinite(expected) and expected > 0 and int(expected) == expected
+            )
             interval = 1.0 / self.sample_hz if self.sample_hz is not None else 0.0
             previous_pts = -1.0
             previous_capture: datetime | None = None
@@ -101,25 +116,26 @@ class VideoFileSource:
             decode_seconds = 0.0
             while not self._closed:
                 started = perf_counter()
-                ok, image = capture.read()
+                ok = capture.grab()
                 decode_seconds += perf_counter() - started
                 if not ok:
-                    interrupted = sequence == 0 or (
-                        isfinite(expected) and expected > sequence
-                    )
+                    reason = None
+                    if sequence == 0 or (count_known and expected > sequence):
+                        reason = "video_decode_failed"
+                    elif not count_known or expected != sequence:
+                        reason = "video_end_unverified"
                     yield FrameEvent(
-                        "disconnected" if interrupted else "eof",
+                        "disconnected" if reason else "eof",
                         skipped_frames=skipped,
                         decode_seconds=decode_seconds,
-                        reason="video_decode_failed" if interrupted else None,
+                        reason=reason,
                         time_source=VIDEO_CLOCK,
                     )
                     return
                 pts = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
                 reason = None
-                if not _valid_image(image):
-                    reason = "invalid_image"
-                elif not isfinite(pts) or pts < 0 or pts <= previous_pts:
+                selected = pts + 1e-9 >= next_sample
+                if not isfinite(pts) or pts < 0 or pts <= previous_pts:
                     reason = "invalid_video_pts"
                 else:
                     try:
@@ -132,6 +148,13 @@ class VideoFileSource:
                             and captured_at <= previous_capture
                         ):
                             reason = "invalid_video_pts"
+                image = None
+                if reason is None and (self.validate_skipped_frames or selected):
+                    started = perf_counter()
+                    ok, image = capture.retrieve()
+                    decode_seconds += perf_counter() - started
+                    if not ok or not _valid_image(image):
+                        reason = "invalid_image" if ok else "video_decode_failed"
                 if reason:
                     yield FrameEvent(
                         "disconnected",
@@ -143,7 +166,7 @@ class VideoFileSource:
                     return
                 previous_pts = pts
                 previous_capture = captured_at
-                if pts + 1e-9 >= next_sample:
+                if selected:
                     yield FrameEvent(
                         "frame",
                         Frame(self.camera_id, sequence, captured_at, image),
@@ -152,7 +175,12 @@ class VideoFileSource:
                         decode_seconds=decode_seconds,
                         time_source=VIDEO_CLOCK,
                     )
-                    next_sample = pts + interval
+                    if interval:
+                        if self.sampling == "pts_grid":
+                            edge = pts + 1e-9
+                            next_sample = edge - edge % interval + interval
+                        else:
+                            next_sample = pts + interval
                     skipped = 0
                     decode_seconds = 0.0
                 else:

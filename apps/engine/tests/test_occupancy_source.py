@@ -50,6 +50,7 @@ class VideoCaptureFixture:
         self._expected = len(pts_ms) if expected is None else expected
         self.image = image
         self.released = False
+        self.retrieved = []
 
     def isOpened(self):
         return True
@@ -60,10 +61,12 @@ class VideoCaptureFixture:
         assert prop == cv2.CAP_PROP_POS_MSEC
         return self._current_pts
 
-    def read(self):
+    def grab(self):
         self._current_pts = next(self._pts, None)
-        if self._current_pts is None:
-            return False, None
+        return self._current_pts is not None
+
+    def retrieve(self):
+        self.retrieved.append(self._current_pts)
         return True, self.image
 
     def release(self):
@@ -84,6 +87,20 @@ def test_invalid_pts_stops_video_instead_of_guessing_a_timestamp(
     assert events[-1].reason == "invalid_video_pts"
     assert events[-1].skipped_frames == 1
     assert capture.released
+
+
+def test_checks_skipped_pts_without_retrieving_those_frames(tmp_path, monkeypatch):
+    path = tmp_path / "fixture.avi"
+    path.touch()
+    capture = VideoCaptureFixture([0, 100, 100, 1000])
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: capture)
+    first, failure = VideoFileSource(
+        path, "cam-1", ANCHOR, sample_hz=1, validate_skipped_frames=False
+    )
+    assert first.frame.sequence == 0
+    assert failure.reason == "invalid_video_pts"
+    assert failure.skipped_frames == 2
+    assert capture.retrieved == [0]
 
 
 def test_video_corruption_before_reported_eof_is_not_a_clean_eof(tmp_path, monkeypatch):
@@ -114,6 +131,102 @@ def test_video_rejects_decoding_without_bgr_pixels(tmp_path, monkeypatch):
     (event,) = list(VideoFileSource(path, "cam-1", ANCHOR))
     assert event.kind == "disconnected" and event.reason == "invalid_image"
     assert capture.released
+
+
+def test_qualified_source_checks_bgr_even_between_samples(tmp_path, monkeypatch):
+    path = tmp_path / "fixture.avi"
+    path.touch()
+
+    class InvalidIntermediateFrame(VideoCaptureFixture):
+        def retrieve(self):
+            ok, image = super().retrieve()
+            return ok, image.astype(np.float32) if self._current_pts == 500 else image
+
+    capture = InvalidIntermediateFrame([0, 500, 1000])
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: capture)
+    first, failure = VideoFileSource(path, "cam-1", ANCHOR, sample_hz=1)
+    assert first.pts_seconds == 0
+    assert (failure.kind, failure.reason) == ("disconnected", "invalid_image")
+    assert capture.retrieved == [0, 500]
+    assert capture.released
+
+
+@pytest.mark.parametrize("count", [0, float("nan"), 2.5])
+def test_unverifiable_end_is_not_clean_eof(tmp_path, monkeypatch, count):
+    path = tmp_path / "fixture.avi"
+    path.touch()
+    capture = VideoCaptureFixture([0, 500], expected=count)
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: capture)
+    *frames, terminal = VideoFileSource(path, "cam-1", ANCHOR)
+    assert len(frames) == 2
+    assert (terminal.kind, terminal.reason) == ("disconnected", "video_end_unverified")
+    assert capture.released
+
+
+def test_variable_frame_rate_keeps_original_pts_on_sampling_grid(tmp_path, monkeypatch):
+    path = tmp_path / "fixture.avi"
+    path.touch()
+    capture = VideoCaptureFixture([10, 320, 970, 1250, 1980, 2070, 3000, 4700])
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: capture)
+    *frames, terminal = VideoFileSource(
+        path, "cam-1", ANCHOR, sample_hz=1, sampling="pts_grid"
+    )
+    assert [event.pts_seconds for event in frames] == [0.01, 1.25, 2.07, 3.0, 4.7]
+    assert [event.frame.sequence for event in frames] == [0, 3, 5, 6, 7]
+    assert terminal.kind == "eof"
+
+
+@pytest.mark.parametrize(
+    ("rate", "pts_ms", "selected"),
+    [
+        (1, [0, 1800, 2000, 3100, 4200], [0, 1800, 3100, 4200]),
+        (2.5, [100, 499, 500, 885, 900, 6000, 6100, 6400], [100, 500, 900, 6000, 6400]),
+        (
+            0.5,
+            [120, 2119, 2120, 4200, 20000, 20030, 22000],
+            [120, 2120, 4200, 20000, 22000],
+        ),
+    ],
+)
+def test_qualified_video_selection_respects_maximum_rate(
+    tmp_path, monkeypatch, rate, pts_ms, selected
+):
+    path = tmp_path / "vfr.mp4"
+    path.touch()
+    capture = VideoCaptureFixture(pts_ms)
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: capture)
+
+    *frames, terminal = VideoFileSource(path, "cam-1", ANCHOR, sample_hz=rate)
+
+    assert [r.pts_seconds for r in frames] == pytest.approx(
+        [p / 1000 for p in selected]
+    )
+    assert [r.frame.sequence for r in frames] == [pts_ms.index(p) for p in selected]
+    assert [r.frame.captured_at for r in frames] == [
+        ANCHOR + timedelta(milliseconds=p) for p in selected
+    ]
+    assert all(b - a >= 1000 / rate for a, b in zip(selected, selected[1:]))
+    assert capture.retrieved == pts_ms
+    assert terminal.kind == "eof" and capture.released
+
+
+def test_bgr_retrieval_failure_is_decode_error_even_in_skipped_frame(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "broken.avi"
+    path.touch()
+
+    class BrokenBgr(VideoCaptureFixture):
+        def retrieve(self):
+            ok, image = super().retrieve()
+            return (False, None) if self._current_pts == 200 else (ok, image)
+
+    capture = BrokenBgr([0, 200, 1000])
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: capture)
+    first, terminal = VideoFileSource(path, "cam-1", ANCHOR, sample_hz=1)
+    assert first.pts_seconds == 0
+    assert (terminal.kind, terminal.reason) == ("disconnected", "video_decode_failed")
+    assert capture.retrieved == [0, 200] and capture.released
 
 
 class BlockingCapture:

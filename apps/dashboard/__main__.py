@@ -22,6 +22,9 @@ ASSETS = {
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
     "/freshness.js": ("freshness.js", "text/javascript; charset=utf-8"),
+    "/demo": ("demonstration.html", "text/html; charset=utf-8"),
+    "/demonstration.css": ("demonstration.css", "text/css; charset=utf-8"),
+    "/demonstration.js": ("demonstration.js", "text/javascript; charset=utf-8"),
 }
 
 
@@ -44,7 +47,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def respond(self, status, body, media):
+    def respond(self, status, body, media, *, demonstration_page=False):
         self.send_response(status)
         self.send_header("Content-Type", media)
         self.send_header("Content-Length", str(len(body)))
@@ -54,7 +57,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; object-src 'none'; "
-            "base-uri 'none'; frame-ancestors 'none'",
+            "base-uri 'none'; frame-ancestors 'none'"
+            + ("; img-src 'self' data:" if demonstration_page else ""),
         )
         if status == 405:
             self.send_header("Allow", "GET, HEAD")
@@ -80,9 +84,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             url = urlsplit(self.path)
             if url.netloc or url.scheme or url.fragment:
                 raise StateError("invalid_request", 400)
-            if url.path in self.server.assets and not url.query:
+            demonstration_page = url.path == "/demo"
+            if url.path in self.server.assets and (demonstration_page or not url.query):
                 body, media = self.server.assets[url.path]
-                self.respond(200, body, media)
+                self.respond(200, body, media, demonstration_page=demonstration_page)
                 return
             self.json_result(200, self.resource(url))
         except ValueError as exc:
@@ -105,6 +110,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
     do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = method_not_allowed
 
     def resource(self, url):
+        if url.path == "/api/v1/demonstration" and not url.query:
+            try:
+                from .demonstration import read_demonstration
+            except ModuleNotFoundError as error:
+                if error.name not in {
+                    "parkvision",
+                    "parkvision.demonstration_snapshot",
+                }:
+                    raise
+                raise StateError("demonstration_engine_unavailable", 503) from error
+            return read_demonstration(
+                self.server.directory / "demonstration.json", self.server.clock
+            )
         if url.path == "/api/v1/status" and not url.query:
             data = read_snapshot(self.server.directory / "snapshot.json")
             result = current_status(data, self.server.clock())
@@ -146,7 +164,7 @@ def main():
         server = DashboardServer(args.port, args.output_dir, geometry)
     except ImportError:
         parser.exit(1, "Use the engine environment to supply a configuration.\n")
-    except (OSError, ValueError):
+    except OSError, ValueError:
         parser.exit(
             1,
             "Cannot start. Check the port and approved configuration.\n",

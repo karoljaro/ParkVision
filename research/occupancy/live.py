@@ -17,7 +17,6 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
-from .live_output import LiveOutput
 from .models import (
     CONVNEXT_SHA256,
     DEVICE_CHOICES,
@@ -34,6 +33,7 @@ from .observe import (
 )
 from .replay import observation_from_document, observation_model_identity
 
+from parkvision.capture.occupancy_output import LiveOutput
 from parkvision.domain.temporal_occupancy import (
     StreamKey,
     TemporalPolicy,

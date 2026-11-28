@@ -361,7 +361,7 @@ def _orb_candidate_mask(source, target, width, height, ratio):
     return allowed
 
 
-def _orb_matches(reference, image, mask, *, limit_displacement=True):
+def _orb_features(reference, image, mask):
     height, width = reference.shape
     ratio = min(1.0, 1200 / max(height, width))
     size = (round(width * ratio), round(height * ratio))
@@ -374,11 +374,27 @@ def _orb_matches(reference, image, mask, *, limit_displacement=True):
     rk, rd = orb.detectAndCompute(ref, selected)
     sk, sd = orb.detectAndCompute(src, selected)
     if rd is None or sd is None or len(rd) < 2 or len(sd) < 2:
-        return np.empty((0, 2)), np.empty((0, 2)), 0.0
+        return None
     # OpenCV resize maps pixel centers. Do not magnify its half-pixel offset.
     factor = np.array([width / size[0], height / size[1]])
     target = (np.float64([key.pt for key in rk]) + 0.5) * factor - 0.5
     source = (np.float64([key.pt for key in sk]) + 0.5) * factor - 0.5
+    return source, target, sd, rd, ratio
+
+
+def _orb_matches(reference, image, mask, *, limit_displacement=True, features=None):
+    # Both passes use identical resized pixels and masks. Only the descriptor
+    # matcher changes its search bounds. Keep features local to this frame pair.
+    key = id(mask)
+    if features is None:
+        features = {}
+    if key not in features:
+        features[key] = _orb_features(reference, image, mask)
+    extracted = features[key]
+    if extracted is None:
+        return np.empty((0, 2)), np.empty((0, 2)), 0.0
+    source, target, sd, rd, ratio = extracted
+    height, width = reference.shape
     allowed = (
         _orb_candidate_mask(source, target, width, height, ratio)
         if limit_displacement
@@ -631,6 +647,7 @@ def register_background(
     # The diagnostic pass can reach the same seed pair with the same images.
     # Reuse only its image-based result, separately per mask and per frame.
     local_matches = ({}, {})
+    features = {}
     result = _register_automatic(
         gray,
         src_gray,
@@ -638,6 +655,7 @@ def register_background(
         validation_mask,
         limit_displacement=True,
         local_matches=local_matches,
+        features=features,
     )
     if (
         result.accepted
@@ -654,6 +672,7 @@ def register_background(
         validation_mask,
         limit_displacement=False,
         local_matches=local_matches,
+        features=features,
     )
     if (
         diagnostic.reason == _NON_INDEPENDENT_FEATURES
@@ -671,11 +690,16 @@ def _register_automatic(
     *,
     limit_displacement,
     local_matches,
+    features,
 ):
     fit_matches, check_matches = local_matches
     height, width = gray.shape
     source, target, ratio = _orb_matches(
-        gray, src_gray, background_mask, limit_displacement=limit_displacement
+        gray,
+        src_gray,
+        background_mask,
+        limit_displacement=limit_displacement,
+        features=features,
     )
     raw = len(source)
     if raw < 25:
@@ -717,7 +741,11 @@ def _register_automatic(
     provenance = "automatic_spatial_holdout_same_features_not_independent_ground_truth"
     if validation_mask is not None:
         cs, ct, cr = _orb_matches(
-            gray, src_gray, validation_mask, limit_displacement=limit_displacement
+            gray,
+            src_gray,
+            validation_mask,
+            limit_displacement=limit_displacement,
+            features=features,
         )
         cs, ct = _refine(gray, src_gray, cs, ct, cr, local_matches=check_matches)
         cs, ct = _distinct_points(cs, ct)

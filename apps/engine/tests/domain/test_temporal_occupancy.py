@@ -9,6 +9,7 @@ from parkvision.domain.temporal_occupancy import (
     TemporalPolicy,
     disconnect,
     initial_state,
+    observe_draft_slot,
     observe_slot,
     reset_stream,
     tick,
@@ -75,6 +76,48 @@ def test_single_frame_is_only_raw_evidence_and_three_confirmations_are_required(
     assert state == initial_state(KEY, BASE)
     with pytest.raises(FrozenInstanceError):
         third.status = "unknown"
+
+
+def test_draft_cannot_add_to_qualified_history_even_with_identical_key():
+    qualified = consume(initial_state(KEY, BASE), 0, "free")
+    with pytest.raises(ValueError, match="trust mode"):
+        observe_draft_slot(
+            qualified, observation(1, "free", view_confirmed=False), at(1), POLICY
+        )
+    assert qualified.candidate.count == 1
+
+
+@pytest.mark.parametrize("identity_change", ["session_id", "configuration_revision"])
+def test_qualified_cannot_confirm_draft_history_and_reset_preserves_mode(
+    identity_change,
+):
+    state = initial_state(KEY, BASE, trust_mode="demonstration")
+    for offset in (0, 1):
+        state = observe_draft_slot(
+            state, observation(offset, "free", view_confirmed=False), at(offset), POLICY
+        ).state
+    with pytest.raises(ValueError, match="trust mode"):
+        observe_slot(state, observation(2, "free"), at(2), POLICY)
+    assert state.candidate.count == 2 and state.estimated_state == "unknown"
+
+    changed = replace(
+        KEY,
+        **{
+            identity_change: (
+                2 if identity_change == "configuration_revision" else "next"
+            )
+        },
+    )
+    next_sample = observation(2, "free", key=changed, view_confirmed=False)
+    with pytest.raises(ValueError, match="Mixed stream identity"):
+        observe_draft_slot(state, next_sample, at(2), POLICY)
+    with pytest.raises(ValueError, match="Reset requires"):
+        reset_stream(state, KEY, at(2))
+    reset = reset_stream(state, changed, at(2))
+    with pytest.raises(ValueError, match="trust mode"):
+        observe_slot(reset, replace(next_sample, view_confirmed=True), at(2), POLICY)
+    result = observe_draft_slot(reset, next_sample, at(2), POLICY).state
+    assert result.candidate.count == 1 and result.estimated_state == "unknown"
 
 
 def test_burst_of_frames_does_not_meet_minimum_time_span():

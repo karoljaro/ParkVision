@@ -88,3 +88,21 @@ research/paint-segmentation/.venv/bin/python "$DEMO/summarize_benchmark.py" \
 ```
 
 Skrypt wykorzystuje dziesięć identycznych syntetycznych klatek na każdy backend i urządzenie. Pierwsze dwie stanowią rozgrzewkę. Zapisuje czasy ładowania, p50/p90/p95/średnią etapów na ośmiu pozostałych klatkach, zmienność, efektywny FPS, szczytowe RSS i pamięć CUDA alokatora PyTorch. Pomiar okresowej rejestracji występuje tylko na klatkach, na których kontrola jest zaplanowana.
+
+## Odtwarzanie demonstracyjne
+
+Zainstaluj silnik w środowisku Occupancy zgodnie z [instrukcją](../../../research/occupancy/README.md#uruchomienie). Z katalogu repozytorium uruchom `research/paint-segmentation/.venv/bin/python -m research.occupancy.demo --help`. Polecenie przyjmuje lokalne nagranie z SHA-256, szkic LabelMe z SHA-256, obraz referencyjny i lokalne zasoby modelu. Parametr `--detector-profile compact` ogranicza dłuższy bok obrazu dla detektora do 960 px, zachowując natywny obraz klasyfikatora per-ROI. Domyślnie działa standardowy detektor. Profil dotyczy odtwarzacza.
+
+Dashboard odtwarzania korzysta z `demonstration.json` oraz pokazuje robocze estymaty i obrysy na obrazie. Jego dane mają inny schemat niż snapshot kwalifikowanej dostępności. Uruchom [dashboard](../../dashboard/README.md#odtwarzanie-z-roboczą-geometrią) z tym samym katalogiem wyników i otwórz `/demo`.
+
+Czysty EOF zwraca kod 0 po co najmniej jednej udanej inferencji. Trzy kolejne błędy inferencji kończą przebieg wcześniej. Awaria modeli, inicjalizacji lub źródła kończy się kodem 1. Zatrzymanie na SIGINT lub SIGTERM zwraca odpowiednio 130 lub 143. Zatrzymanie sprawdzane jest w trakcie haszowania oraz między operacjami wejścia, dekodowania i inferencji. Wywołanie natywne będące w toku może dokończyć pracę przed zapisem stanu `stopped`.
+
+Po uzyskaniu blokady błąd otwarcia dziennika wycofuje poprzedni `demonstration.json`. Jeśli nie można zapisać stanu końcowego, odtwarzacz próbuje wycofać bieżący snapshot. Odmowa blokady pozostawia publikację aktywnego procesu. Jeżeli system plików uniemożliwi również wycofanie pliku, dashboard schowa próbkę po upływie jej TTL.
+
+Każdy przebieg zapisuje osobny `demonstration-runs/<run_id>.jsonl`, a dashboard odczytuje jedynie najnowszy `demonstration.json`. `--profile` zwraca licznik, średnią i maksimum dla każdej miary czasu. Czasy etapów poszczególnych próbek pozostają w dzienniku. Po zakończeniu odtwarzania można ręcznie przenieść starsze dzienniki do archiwum zgodnie z zasadami przechowywania danych. Odtwarzacz zachowuje dzienniki poprzednich sesji oraz wcześniejszy zbiorczy `demonstration-events.jsonl`.
+
+Reguła demonstracyjna osobno ocenia przypisanie pojazdu i dowód przeczący `free`. Wspólny fragment dolnej części bboxa i ROI może wstrzymać `free` także wtedy, gdy detektor nie przypisał pojazdu do tego miejsca. Niejednoznaczne pokrycie dachu może nadal pozwolić na `free`, gdy obserwacja nie dostarcza istotnego wsparcia w dolnej części bboxa. Gdy surowy wynik to `unknown` i detektor dostarczył dowód konfliktu lub zasłonięcia, demo wycofuje wcześniejsze `free`. Po ustąpieniu przeszkody musi ponownie zebrać serię czystych obserwacji.
+
+Kwalifikowane źródło plikowe wybiera następną próbkę po upływie co najmniej `1 / sample_hz` od PTS ostatniej wybranej klatki, z tolerancją numeryczną 1 ns. Waliduje BGR każdej klatki. Demo używa siatki PTS zakotwiczonej w zerze nagrania. Przy nieregularnym nagraniu odstęp między dwiema wybranymi klatkami może być krótszy niż szerokość przedziału siatki. Demo pobiera BGR dla wybranych próbek i sprawdza PTS każdej klatki.
+
+Koniec uznawany jest za EOF, gdy OpenCV zwrócił dodatnią całkowitą liczbę klatek zgodną z liczbą odebranych. OpenCV używa tego samego sygnału dla końca i błędu `grab()`. Gdy liczby nie da się potwierdzić, źródło zgłasza błąd lub `video_end_unverified`. Zgodna liczba opiera się na metadanych backendu i nie wykrywa wszystkich możliwych rodzajów uszkodzeń.

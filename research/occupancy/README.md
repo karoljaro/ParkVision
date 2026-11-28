@@ -13,8 +13,19 @@ oraz [osobny workflow widoczności](visibility_v2/README.md).
 
 Korzystaj z istniejącego środowiska research, które ma Torch 2.14.1+cu126,
 torchvision 0.29.1+cu126, NumPy i OpenCV. Skrypt odnajduje modele domenowe
-w `apps/engine/src`. Model działa domyślnie na CPU, a `--device cuda`
-wybiera dostępną kartę. Nie ma pobierania wag w trakcie obserwacji.
+z zainstalowanego pakietu `parkvision-engine`. Z katalogu repozytorium
+zainstaluj silnik w gotowym środowisku Occupancy. To drugi interpreter obok
+środowiska `apps/engine/.venv` używanego przez dashboard.
+
+```bash
+research/paint-segmentation/.venv/bin/python -m pip install --no-deps -e apps/engine
+```
+
+Instalacja edytowalna pozwala uruchamiać CLI, bezpośrednie importy i wybrane
+testy bez ustawiania `PYTHONPATH`. Użyj tej samej komendy z interpreterem
+`apps/engine/.venv/bin/python`, gdy tworzysz nowe środowisko silnika z już
+zainstalowanymi zależnościami. Model działa domyślnie na CPU, a `--device cuda`
+wybiera dostępną kartę. Wagi są odczytywane z zasobów lokalnych.
 
 Przykład z katalogu repozytorium po ustawieniu zmiennych na rzeczywiste
 dane. `capture_time` musi być czasem pozyskania ze strefą. `asset_file`
