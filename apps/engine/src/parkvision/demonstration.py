@@ -1,7 +1,7 @@
 """Run recorded occupancy estimates with draft geometry and separate publication."""
 
 from base64 import b64encode
-from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from hashlib import sha256
 import os
@@ -16,7 +16,9 @@ from .capture.occupancy_output import DemonstrationOutput
 from .capture.occupancy_source import VideoFileSource
 from .demonstration_snapshot import (
     DEMONSTRATION_KIND,
+    DEMONSTRATION_TTL_SECONDS,
     display_text,
+    playback_clock_id,
     sha256_digest,
     snapshot_fields,
     video_basename,
@@ -110,6 +112,59 @@ class _PlaybackStopped(Exception):
     pass
 
 
+class _PlaybackLate(RuntimeError):
+    pass
+
+
+class _VideoEvents:
+    """Own the iterator in one decoder thread and optionally read one event ahead."""
+
+    def __init__(self, events, check_stop, *, prefetch):
+        self.events = events
+        self.check_stop = check_stop
+        self.prefetch = prefetch
+        self.decoder = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="demo-decode"
+        )
+        self.pending = None
+        self.finished = False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.finished:
+            raise StopIteration
+        self.check_stop()
+        if self.pending is None:
+            self.pending = self.decoder.submit(next, self.events, None)
+        while not self.pending.done():
+            wait((self.pending,), timeout=0.1)
+            self.check_stop()
+        event = self.pending.result()
+        self.pending = None
+        self.check_stop()
+        if event is None:
+            self.finished = True
+            raise StopIteration
+        self.finished = event.kind != "frame"
+        if self.prefetch and not self.finished:
+            self.pending = self.decoder.submit(next, self.events, None)
+        return event
+
+    def cancel(self):
+        if self.pending is not None:
+            self.pending.cancel()
+
+    def close(self):
+        self.cancel()
+        try:
+            # A running native read must return before its iterator can be closed.
+            self.decoder.submit(self.events.close).result()
+        finally:
+            self.decoder.shutdown(wait=True)
+
+
 def _pinned_video_identity(video, digest, check_stop):
     observed = sha256()
     # Non-regular local paths such as FIFOs must not hold the runner open.
@@ -142,6 +197,7 @@ def demonstrate_video(
     pace=False,
     profile=False,
     stop_requested=None,
+    prefetch=True,
 ):
     """Play one pinned local video and preserve evidence in a per-run journal."""
     run_id = uuid4().hex
@@ -180,7 +236,17 @@ def demonstrate_video(
             "inference_errors": failures,
         }
 
+    events = None
+    deadline = None
     with DemonstrationOutput(directory, run_id) as output:
+
+        def check_sample():
+            check_stop()
+            if deadline is not None and monotonic() >= deadline["monotonic_seconds"]:
+                raise _PlaybackLate(
+                    "Demonstration exceeded its PTS playback budget (playback_late). "
+                    "Use --unpaced for offline playback."
+                )
 
         def publish(
             new_status, *, pts=None, rows=None, image=None, reason=None, **evidence
@@ -201,12 +267,20 @@ def demonstrate_video(
                     else []
                 ),
             }
+            if rows is not None and deadline is not None:
+                snapshot["playback_deadline"] = deadline
             current = {**snapshot, "image_jpeg": image}
             snapshot_fields(current)
-            output.publish({**snapshot, **evidence}, current)
+            output.publish(
+                {**snapshot, **evidence},
+                current,
+                check_current=check_sample if rows is not None else None,
+            )
             status = new_status
 
         def publish_terminal(new_status, reason):
+            if events is not None:
+                events.cancel()
             try:
                 publish(new_status, reason=reason, **counters())
             except (OSError, ValueError) as error:
@@ -263,6 +337,11 @@ def demonstrate_video(
             }
             policy = TemporalPolicy()
 
+            clock_id = None
+            if pace:
+                failure_reason = "playback_clock_unavailable"
+                clock_id = playback_clock_id()
+
             failure_reason = "model_load_failed"
             check_stop()
             before_load = perf_counter()
@@ -282,165 +361,178 @@ def demonstrate_video(
                 sampling="pts_grid",
                 validate_skipped_frames=False,
             )
-            with closing(iter(source)) as events:
-                for event in events:
+            events = _VideoEvents(iter(source), check_stop, prefetch=prefetch)
+            for event in events:
+                check_stop()
+                skipped += event.skipped_frames
+                if event.kind not in {"frame", "eof"}:
+                    failure_reason = event.reason or "video_decode_failed"
+                    raise RuntimeError(failure_reason)
+                failure_reason = "video_changed_or_unavailable"
+                check_video()
+                if event.kind == "eof":
+                    if not successful:
+                        failure_reason = "inference_no_success"
+                        raise RuntimeError("No demonstration inference succeeded")
+                    failure_reason = "demonstration_failed"
+                    device = models.device_report()
                     check_stop()
-                    skipped += event.skipped_frames
-                    if event.kind not in {"frame", "eof"}:
-                        failure_reason = event.reason or "video_decode_failed"
-                        raise RuntimeError(failure_reason)
-                    failure_reason = "video_changed_or_unavailable"
-                    check_video()
-                    if event.kind == "eof":
-                        if not successful:
-                            failure_reason = "inference_no_success"
-                            raise RuntimeError("No demonstration inference succeeded")
-                        failure_reason = "demonstration_failed"
-                        device = models.device_report()
+                    publish("eof", reason="end_of_file", **counters())
+                    break
+                pts = event.pts_seconds
+                if pace:
+                    if media_start is None:
+                        media_start = monotonic() - pts
+                    due = media_start + pts
+                    deadline = {
+                        "clock_id": clock_id,
+                        "monotonic_seconds": due + DEMONSTRATION_TTL_SECONDS,
+                    }
+                    while (remaining := due - monotonic()) > 0:
+                        sleep(min(remaining, 0.1))
                         check_stop()
-                        publish("eof", reason="end_of_file", **counters())
-                        break
-                    pts = event.pts_seconds
-                    if pace:
-                        if media_start is None:
-                            media_start = monotonic() - pts
-                        while (remaining := media_start + pts - monotonic()) > 0:
-                            sleep(min(remaining, 0.1))
-                            check_stop()
-                    frame = event.frame
-                    if frame.image.shape[:2] != (height, width):
-                        failure_reason = "video_dimension_mismatch"
-                        raise ValueError(
-                            "Video dimensions differ from the draft geometry"
-                        )
+                check_sample()
+                frame = event.frame
+                if frame.image.shape[:2] != (height, width):
+                    failure_reason = "video_dimension_mismatch"
+                    raise ValueError("Video dimensions differ from the draft geometry")
 
-                    failure_reason = "demonstration_failed"
-                    at = frame.captured_at
-                    timings = {}
-                    before_frame = perf_counter()
-                    image_hash = sha256(frame.image).hexdigest()
-                    reason = None
-                    try:
-                        if profile:
-                            probabilities, detections = models.predict(
-                                frame, projections, timings=timings
-                            )
-                        else:
-                            probabilities, detections = models.predict(
-                                frame, projections
-                            )
-                        rows = assess_demonstration(
-                            projections, width, height, probabilities, detections
-                        )
-                    except OSError, ValueError, RuntimeError, cv2.error:
-                        reason = "inference_error"
-                        failures += 1
-                        consecutive_failures += 1
-                        detections = []
-                        rows = {
-                            slot: dict(
-                                raw="unknown",
-                                reason=reason,
-                                p_occupied=None,
-                                assigned=[],
-                                competing=[],
-                                uncertain=[],
-                                occluders=[],
-                            )
-                            for slot in labels
-                        }
-                    else:
-                        successful += 1
-                        consecutive_failures = 0
-                    processed += 1
-                    check_stop()
-                    failure_reason = "video_changed_or_unavailable"
-                    check_video()
-                    failure_reason = "demonstration_failed"
-                    for slot, row in rows.items():
-                        observation = SlotObservation(
-                            key=keys[slot],
-                            sequence=frame.sequence,
-                            captured_at=at,
-                            evaluated_at=at,
-                            state=row["raw"],
-                            unknown_reason=row["reason"],
-                            source_id=video_sha256,
-                            image_sha256=image_hash,
-                            view_confirmed=False,
-                            frame_status=reason or "observed",
-                            visibility="partial" if row["occluders"] else "unassessed",
-                        )
-                        update = observe_draft_slot(
-                            states[slot],
-                            observation,
-                            at,
-                            policy,
-                            free_veto=row["raw"] == "unknown"
-                            and any(
-                                row[field]
-                                for field in (
-                                    "assigned",
-                                    "competing",
-                                    "uncertain",
-                                    "occluders",
-                                )
-                            ),
-                        )
-                        if update.disposition != "accepted":
-                            raise ValueError("Nonmonotonic demonstration observation")
-                        states[slot] = state = update.state
-                        row["estimate"] = state.estimated_state
-                        row["temporal"] = (
-                            "stable" if state.status == "confirmed" else state.status
-                        )
-
-                    before_render = perf_counter()
-                    image = _render(frame.image, outlines, labels, rows, detections)
-                    check_stop()
-                    timings.update(
-                        decode_seconds=event.decode_seconds,
-                        render_seconds=perf_counter() - before_render,
-                    )
-                    publish(
-                        "degraded" if reason else "streaming",
-                        pts=pts,
-                        rows=rows,
-                        image=image,
-                        reason=reason,
-                        sequence=frame.sequence,
-                        decoded_bgr_sha256=image_hash,
-                        detections=detections,
-                        timing_seconds=timings,
-                    )
+                failure_reason = "demonstration_failed"
+                at = frame.captured_at
+                timings = {}
+                before_frame = perf_counter()
+                image_hash = sha256(frame.image).hexdigest()
+                if pace:
+                    check_sample()
+                reason = None
+                try:
                     if profile:
-                        timings["decode_through_publish_seconds"] = (
-                            perf_counter() - before_frame + event.decode_seconds
+                        probabilities, detections = models.predict(
+                            frame, projections, timings=timings
                         )
-                        for name, seconds in timings.items():
-                            count, total, maximum = profile_totals.get(
-                                name, (0, 0.0, 0.0)
-                            )
-                            profile_totals[name] = (
-                                count + 1,
-                                total + seconds,
-                                max(maximum, seconds),
-                            )
-                    if consecutive_failures >= MAX_CONSECUTIVE_INFERENCE_ERRORS:
-                        failure_reason = "inference_repeated_failure"
-                        raise RuntimeError(
-                            "Three consecutive demonstration inferences failed"
-                        )
-                else:
-                    failure_reason = "video_end_unverified"
-                    raise RuntimeError(
-                        "Demonstration ended without a terminal source event"
+                    else:
+                        probabilities, detections = models.predict(frame, projections)
+                    rows = assess_demonstration(
+                        projections, width, height, probabilities, detections
                     )
+                except OSError, ValueError, RuntimeError, cv2.error:
+                    reason = "inference_error"
+                    failures += 1
+                    consecutive_failures += 1
+                    detections = []
+                    rows = {
+                        slot: dict(
+                            raw="unknown",
+                            reason=reason,
+                            p_occupied=None,
+                            assigned=[],
+                            competing=[],
+                            uncertain=[],
+                            occluders=[],
+                        )
+                        for slot in labels
+                    }
+                else:
+                    successful += 1
+                    consecutive_failures = 0
+                processed += 1
+                check_sample()
+                failure_reason = "video_changed_or_unavailable"
+                check_video()
+                failure_reason = "demonstration_failed"
+                for slot, row in rows.items():
+                    observation = SlotObservation(
+                        key=keys[slot],
+                        sequence=frame.sequence,
+                        captured_at=at,
+                        evaluated_at=at,
+                        state=row["raw"],
+                        unknown_reason=row["reason"],
+                        source_id=video_sha256,
+                        image_sha256=image_hash,
+                        view_confirmed=False,
+                        frame_status=reason or "observed",
+                        visibility="partial" if row["occluders"] else "unassessed",
+                    )
+                    update = observe_draft_slot(
+                        states[slot],
+                        observation,
+                        at,
+                        policy,
+                        free_veto=row["raw"] == "unknown"
+                        and any(
+                            row[field]
+                            for field in (
+                                "assigned",
+                                "competing",
+                                "uncertain",
+                                "occluders",
+                            )
+                        ),
+                    )
+                    if update.disposition != "accepted":
+                        raise ValueError("Nonmonotonic demonstration observation")
+                    states[slot] = state = update.state
+                    row["estimate"] = state.estimated_state
+                    row["temporal"] = (
+                        "stable" if state.status == "confirmed" else state.status
+                    )
+
+                before_render = perf_counter()
+                image = _render(frame.image, outlines, labels, rows, detections)
+                check_sample()
+                timings.update(
+                    decode_seconds=event.decode_seconds,
+                    render_seconds=perf_counter() - before_render,
+                )
+                publish(
+                    "degraded" if reason else "streaming",
+                    pts=pts,
+                    rows=rows,
+                    image=image,
+                    reason=reason,
+                    sequence=frame.sequence,
+                    decoded_bgr_sha256=image_hash,
+                    detections=detections,
+                    timing_seconds=timings,
+                )
+                if profile:
+                    timings["decode_through_publish_seconds"] = (
+                        perf_counter() - before_frame + event.decode_seconds
+                    )
+                    for name, seconds in timings.items():
+                        count, total, maximum = profile_totals.get(name, (0, 0.0, 0.0))
+                        profile_totals[name] = (
+                            count + 1,
+                            total + seconds,
+                            max(maximum, seconds),
+                        )
+                if consecutive_failures >= MAX_CONSECUTIVE_INFERENCE_ERRORS:
+                    failure_reason = "inference_repeated_failure"
+                    raise RuntimeError(
+                        "Three consecutive demonstration inferences failed"
+                    )
+            else:
+                failure_reason = "video_end_unverified"
+                raise RuntimeError(
+                    "Demonstration ended without a terminal source event"
+                )
         except _PlaybackStopped, KeyboardInterrupt:
             publish_terminal("stopped", "interrupted_by_operator")
+        except _PlaybackLate:
+            publish_terminal("error", "playback_late")
+            raise
         except Exception:
             publish_terminal("error", failure_reason)
             raise
+        finally:
+            if events is not None:
+                try:
+                    events.close()
+                except Exception:
+                    if status == "eof":
+                        publish_terminal("error", "video_close_failed")
+                    raise
 
     elapsed = perf_counter() - started
     return {

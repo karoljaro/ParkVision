@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -8,13 +9,15 @@ from threading import Thread
 
 import pytest
 
+from apps.dashboard import demonstration as demo_reader
 from apps.dashboard.demonstration import read_demonstration
 from apps.dashboard.__main__ import DashboardServer
 from apps.dashboard.state import StateError, read_snapshot
 from apps.engine.tests.test_demonstration import Model, _make_inputs
+from parkvision import demonstration as demo_engine
 from parkvision.capture.occupancy_output import DemonstrationOutput
 from parkvision.demonstration import demonstrate_video
-from parkvision.demonstration_snapshot import MAX_SNAPSHOT_BYTES
+from parkvision.demonstration_snapshot import MAX_SNAPSHOT_BYTES, playback_clock_id
 
 NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
 
@@ -89,6 +92,114 @@ def test_no_image_or_estimates_after_terminal_state_or_exclusive_ttl(
     result = read_demonstration(path, lambda: NOW + timedelta(seconds=seconds))
     assert result["status"] == expected and result["valid_for_seconds"] == 0
     assert result["slots"] == [] and result["image_jpeg"] is None
+
+
+def test_paced_validity_uses_earliest_deadline_and_rejects_other_clock(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "demonstration.json"
+    now = 99.5
+    monkeypatch.setattr(demo_reader, "monotonic", lambda: now)
+    deadline = {"clock_id": playback_clock_id(), "monotonic_seconds": 100}
+    doc = {**example(), "playback_deadline": deadline}
+    path.write_text(json.dumps(doc))
+    assert read_demonstration(path, lambda: NOW)["valid_for_seconds"] == 0.5
+    assert (
+        read_demonstration(path, lambda: NOW + timedelta(seconds=7.75))[
+            "valid_for_seconds"
+        ]
+        == 0.25
+    )
+
+    now = 100
+    stale = read_demonstration(path, lambda: NOW)
+    assert stale["status"] == "stale" and stale["valid_for_seconds"] == 0
+    assert (
+        stale["image_jpeg"] is None
+        and stale["slots"] == []
+        and stale["pts_seconds"] is None
+    )
+
+    now = 99.5
+    deadline["clock_id"] = "0" * 32 + ":1"
+    path.write_text(json.dumps(doc))
+    assert read_demonstration(path, lambda: NOW)["status"] == "stale"
+    deadline["monotonic_seconds"] = "100"
+    path.write_text(json.dumps(doc))
+    with pytest.raises(StateError, match="invalid_demonstration"):
+        read_demonstration(path, lambda: NOW)
+
+
+def test_reader_rechecks_paced_deadline_after_validation(tmp_path, monkeypatch):
+    path = tmp_path / "demonstration.json"
+    deadline = {"clock_id": playback_clock_id(), "monotonic_seconds": 100}
+    path.write_text(json.dumps({**example(), "playback_deadline": deadline}))
+    ticks = iter([99.5, 100])
+    monkeypatch.setattr(demo_reader, "monotonic", lambda: next(ticks))
+    stale = read_demonstration(path, lambda: NOW)
+    assert stale["status"] == "stale" and stale["valid_for_seconds"] == 0
+    assert (
+        stale["image_jpeg"] is None
+        and stale["slots"] == []
+        and stale["pts_seconds"] is None
+    )
+
+
+def test_api_rejects_overdue_snapshot_during_atomic_replace_on_final_sample(
+    tmp_path, monkeypatch
+):
+    inputs = _make_inputs(tmp_path, frames=2)
+    path = inputs["directory"] / "demonstration.json"
+    now = 0.0
+    observations = []
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    class NearDeadline(Model):
+        def predict(self, frame, projections):
+            if frame.sequence == 1:
+                advance(7.75)
+            return super().predict(frame, projections)
+
+    original_replace = os.replace
+
+    def replace(staged, target):
+        doc = json.loads(staged.read_bytes())
+        if target == path and doc["pts_seconds"] == 1:
+            assert now == pytest.approx(8.75)
+            assert doc["playback_deadline"]["monotonic_seconds"] == 9
+            advance(0.5)
+            original_replace(staged, target)
+            almost_new = datetime.fromisoformat(doc["published_at"]) + timedelta(
+                seconds=0.5
+            )
+            observations.append(read_demonstration(path, lambda: almost_new))
+        else:
+            original_replace(staged, target)
+
+    monkeypatch.setattr(demo_engine, "monotonic", lambda: now)
+    monkeypatch.setattr(demo_engine, "sleep", advance)
+    monkeypatch.setattr(demo_reader, "monotonic", lambda: now)
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(RuntimeError, match="playback_late"):
+        demonstrate_video(**inputs, model_loader=NearDeadline, pace=True)
+    [raced] = observations
+    assert now == pytest.approx(9.25) and raced["status"] == "stale"
+    assert (
+        raced["valid_for_seconds"] == 0
+        and raced["image_jpeg"] is None
+        and raced["slots"] == []
+    )
+    assert raced["pts_seconds"] is None
+    terminal = read_demonstration(path, lambda: datetime.now(timezone.utc))
+    assert terminal["status"] == "error" and terminal["reason"] == "playback_late"
+    assert terminal["image_jpeg"] is None and terminal["slots"] == []
+    (journal,) = (path.parent / "demonstration-runs").glob("*.jsonl")
+    assert [
+        json.loads(line)["status"] for line in journal.read_text().splitlines()
+    ] == ["starting", "streaming", "streaming", "error"]
 
 
 def test_engine_and_api_share_text_contract(tmp_path):

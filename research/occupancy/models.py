@@ -8,6 +8,8 @@ from hashlib import sha256
 from itertools import chain
 from time import perf_counter
 
+import cv2
+
 SLOT_SHA256 = "96901e9003a3710bba964e8cea7dc2cfa90d2c099ff102c98b3f02240748ce52"
 DETECTOR_SHA256 = "dd69338a24b8d7381807e247652bdc356325bcbaf1cd3e092e00e0a1a58706bf"
 POOLER_SHA256 = "258c7e457b6c7edc55f4343e204603c4dfe7cccf06b0e2e69efdef25be0625f1"
@@ -238,7 +240,7 @@ class BaselineModels:
         if timings is not None:
             started = self._profile_time()
         # Frame is BGR; all backends receive RGB from the same decoded pixels.
-        rgb = frame.image[:, :, ::-1].copy()
+        rgb = cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
         tensor = torch.from_numpy(rgb).permute(2, 0, 1).to(self.device)
         with torch.inference_mode():
             detector_input = self.weights.transforms()(tensor)

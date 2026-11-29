@@ -33,7 +33,24 @@ def main():
     parser.add_argument(
         "--detector-profile", choices=("standard", "compact"), default="standard"
     )
-    parser.add_argument("--unpaced", action="store_true")
+    pace = parser.add_mutually_exclusive_group()
+    pace.add_argument(
+        "--paced",
+        dest="unpaced",
+        action="store_false",
+        default=False,
+        help="Follow source PTS (default). End with playback_late if overloaded.",
+    )
+    pace.add_argument(
+        "--unpaced",
+        action="store_true",
+        help="Process the full recording without waiting for PTS (offline).",
+    )
+    parser.add_argument(
+        "--no-prefetch",
+        action="store_true",
+        help="Request decoding only when ready to consume the next sample.",
+    )
     parser.add_argument("--profile", action="store_true")
     args = parser.parse_args()
 
@@ -65,6 +82,7 @@ def main():
             pace=not args.unpaced,
             profile=args.profile,
             stop_requested=lambda: received_signal is not None,
+            prefetch=not args.no_prefetch,
         )
     except (ImportError, OSError, RuntimeError, ValueError, cv2.error) as exc:
         if received_signal is not None:

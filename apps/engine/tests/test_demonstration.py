@@ -1,8 +1,11 @@
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import timedelta
 from hashlib import sha256
-from threading import Event
+from threading import Event, get_ident
+from time import monotonic, sleep
 
 import cv2
 import numpy as np
@@ -402,6 +405,286 @@ def test_inference_recovers_and_status_after_eof_preserves_counts(tmp_path):
         "streaming",
     ]
     assert journal[-1]["inference_errors"] == 1
+
+
+@pytest.mark.parametrize("prefetch", [True, False])
+def test_decoder_keeps_one_event_ahead_only_with_prefetch(prefetch):
+    decoded = []
+    closed = []
+    second_ready = Event()
+
+    def source():
+        try:
+            for pts in range(3):
+                decoded.append((pts, get_ident()))
+                if pts == 1:
+                    second_ready.set()
+                yield FrameEvent("frame", pts_seconds=pts)
+        finally:
+            closed.append(get_ident())
+
+    with closing(
+        demonstration._VideoEvents(source(), lambda: None, prefetch=prefetch)
+    ) as events:
+        assert next(events).pts_seconds == 0
+        if prefetch:
+            assert second_ready.wait(timeout=2)
+            assert [pts for pts, _ in decoded] == [0, 1]
+        else:
+            assert [pts for pts, _ in decoded] == [0]
+            assert next(events).pts_seconds == 1
+    assert len(closed) == 1 and closed[0] != get_ident()
+    assert decoded == [(0, closed[0]), (1, closed[0])]
+
+
+def test_paced_playback_withdraws_sample_that_missed_its_deadline(
+    tmp_path, monkeypatch
+):
+    inputs = _make_inputs(tmp_path)
+    now = 0.0
+    monkeypatch.setattr(demonstration, "monotonic", lambda: now)
+
+    class SlowModel(Model):
+        def predict(self, frame, projections):
+            nonlocal now
+            if frame.sequence == 1:
+                now = 1 + demonstration.DEMONSTRATION_TTL_SECONDS
+            return super().predict(frame, projections)
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    monkeypatch.setattr(demonstration, "sleep", advance)
+    with pytest.raises(RuntimeError, match="PTS playback budget"):
+        demonstrate_video(**inputs, model_loader=SlowModel, pace=True)
+    final = _current(inputs["directory"])
+    assert final["status"] == "error" and final["reason"] == "playback_late"
+    assert final["image_jpeg"] is None and final["slots"] == []
+    journal = _journal(inputs["directory"], final["run_id"])
+    assert [row["status"] for row in journal] == ["starting", "streaming", "error"]
+    assert journal[1]["pts_seconds"] == 0
+    with LiveOutput(inputs["directory"]):
+        pass
+
+
+@pytest.mark.parametrize(
+    "phase",
+    ["before_inference", "render", "serialization", "stage_sync", "journal_sync"],
+)
+def test_paced_deadline_prevents_late_replace(tmp_path, monkeypatch, phase):
+    inputs = _make_inputs(tmp_path, frames=2)
+    now = 0.0
+    inferred = []
+    replaced = []
+    snapshot = inputs["directory"] / "demonstration.json"
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    class TrackModel(Model):
+        def predict(self, frame, projections):
+            inferred.append(frame.sequence)
+            return super().predict(frame, projections)
+
+    original_replace = os.replace
+    original_dumps = json.dumps
+    original_fsync = os.fsync
+    original_render = demonstration._render
+
+    def render(*args):
+        result = original_render(*args)
+        if phase == "render" and inferred == [0, 1]:
+            advance(8.25)
+        return result
+
+    def track_replace(staged, target):
+        doc = json.loads(staged.read_bytes())
+        original_replace(staged, target)
+        if target == snapshot and doc["pts_seconds"] is not None:
+            replaced.append(doc["pts_seconds"])
+            if phase == "before_inference":
+                advance(9.25)
+
+    def serialize(doc, **kwargs):
+        if (
+            phase == "serialization"
+            and isinstance(doc, dict)
+            and doc.get("pts_seconds") == 1
+            and "image_jpeg" in doc
+        ):
+            advance(8.25)
+        return original_dumps(doc, **kwargs)
+
+    def sync(fd):
+        original_fsync(fd)
+        if inferred != [0, 1]:
+            return
+        path = os.readlink(f"/proc/self/fd/{fd}")
+        if (
+            phase == "stage_sync"
+            and "/.snapshot." in path
+            or phase == "journal_sync"
+            and path.endswith(".jsonl")
+        ):
+            advance(8.25)
+
+    monkeypatch.setattr(demonstration, "monotonic", lambda: now)
+    monkeypatch.setattr(demonstration, "sleep", advance)
+    monkeypatch.setattr(demonstration, "_render", render)
+    monkeypatch.setattr(os, "replace", track_replace)
+    monkeypatch.setattr(os, "fsync", sync)
+    monkeypatch.setattr(json, "dumps", serialize)
+    with pytest.raises(RuntimeError, match="playback_late"):
+        demonstrate_video(**inputs, model_loader=TrackModel, pace=True)
+    assert inferred == ([0] if phase == "before_inference" else [0, 1])
+    assert replaced == [0]
+    final = _current(inputs["directory"])
+    assert final["status"] == "error" and final["reason"] == "playback_late"
+    assert final["image_jpeg"] is None and final["slots"] == []
+    assert "playback_deadline" not in final
+    history = _journal(inputs["directory"], final["run_id"])
+    assert history[-1]["status"] == "error"
+    if phase == "journal_sync":
+        assert history[-2]["pts_seconds"] == 1
+        assert history[-2]["playback_deadline"]["monotonic_seconds"] == 9
+    else:
+        assert [r["pts_seconds"] for r in history] == [None, 0, None]
+    assert not list(inputs["directory"].glob(".snapshot.*.tmp"))
+
+
+@pytest.mark.parametrize("terminal_write_fails", [False, True])
+def test_stop_withdraws_before_active_prefetch_releases_directory(
+    tmp_path, monkeypatch, terminal_write_fails
+):
+    inputs = _make_inputs(tmp_path, frames=3)
+    directory = inputs["directory"]
+    snapshot = directory / "demonstration.json"
+    decoding, inferencing, read_done, infer_done, stop = (Event() for _ in range(5))
+    closed = []
+    source = demonstration.VideoFileSource
+    original_replace = os.replace
+
+    def blocked_read(*args, **kwargs):
+        owner = get_ident()
+        with closing(iter(source(*args, **kwargs))) as frames:
+            try:
+                for event in frames:
+                    if event.frame is not None and event.frame.sequence == 2:
+                        decoding.set()
+                        assert read_done.wait(5)
+                    yield event
+            finally:
+                closed.append((owner, get_ident()))
+
+    class BlockedModel(Model):
+        def predict(self, frame, projections):
+            if frame.sequence == 1:
+                inferencing.set()
+                assert infer_done.wait(5)
+            return super().predict(frame, projections)
+
+    def replace(staged, target):
+        if (
+            terminal_write_fails
+            and json.loads(staged.read_bytes())["status"] == "stopped"
+        ):
+            raise PermissionError("terminal replacement denied")
+        original_replace(staged, target)
+
+    with monkeypatch.context() as patched, ThreadPoolExecutor(max_workers=1) as pool:
+        patched.setattr(demonstration, "VideoFileSource", blocked_read)
+        patched.setattr(os, "replace", replace)
+        future = pool.submit(
+            demonstrate_video,
+            **inputs,
+            model_loader=BlockedModel,
+            stop_requested=stop.is_set,
+        )
+        try:
+            assert inferencing.wait(2) and decoding.wait(2)
+            first = _current(directory)
+            assert first["status"] == "streaming" and first["pts_seconds"] == 0
+            stop.set()
+            infer_done.set()
+            until = monotonic() + 2
+            while monotonic() < until:
+                if terminal_write_fails:
+                    if not snapshot.exists():
+                        break
+                elif _current(directory)["status"] == "stopped":
+                    break
+                sleep(0.01)
+            if terminal_write_fails:
+                assert not snapshot.exists()
+            else:
+                terminal = _current(directory)
+                assert terminal["status"] == "stopped"
+                assert terminal["slots"] == [] and terminal["image_jpeg"] is None
+            assert not future.done() and not closed
+            with pytest.raises(BlockingIOError, match="owns output directory"):
+                demonstrate_video(
+                    **inputs, model_loader=lambda: pytest.fail("Loaded model")
+                )
+            journal = _journal(directory, first["run_id"])
+            assert [r["status"] for r in journal] == [
+                "starting",
+                "streaming",
+                "stopped",
+            ]
+        finally:
+            infer_done.set()
+            read_done.set()
+        if terminal_write_fails:
+            with pytest.raises(PermissionError, match="terminal replacement denied"):
+                future.result(timeout=3)
+        else:
+            assert future.result(timeout=3)["status"] == "stopped"
+    assert len(closed) == 1 and closed[0][0] == closed[0][1]
+    result = demonstrate_video(**inputs, model_loader=Model)
+    assert result["status"] == "eof" and result["run_id"] != first["run_id"]
+    assert _current(directory)["run_id"] == result["run_id"]
+    assert _journal(directory, first["run_id"]) == journal
+
+
+@pytest.mark.parametrize("prefetch", [True, False])
+def test_stop_while_waiting_for_first_read_publishes_terminal(
+    prefetch, tmp_path, monkeypatch
+):
+    inputs = _make_inputs(tmp_path)
+    entered, release, stop, terminal = (Event() for _ in range(4))
+    publish = DemonstrationOutput.publish
+
+    def read(*args, **kwargs):
+        entered.set()
+        assert release.wait(5)
+        yield FrameEvent("eof")
+
+    def publish_terminal(output, event, snapshot, **kwargs):
+        publish(output, event, snapshot, **kwargs)
+        if event["status"] == "stopped":
+            terminal.set()
+
+    monkeypatch.setattr(demonstration, "VideoFileSource", read)
+    monkeypatch.setattr(DemonstrationOutput, "publish", publish_terminal)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(
+            demonstrate_video,
+            **inputs,
+            prefetch=prefetch,
+            stop_requested=stop.is_set,
+            model_loader=Model,
+        )
+        try:
+            assert entered.wait(2)
+            stop.set()
+            assert terminal.wait(2) and not future.done()
+            with pytest.raises(BlockingIOError):
+                LiveOutput(inputs["directory"])
+        finally:
+            release.set()
+        assert future.result(timeout=3)["status"] == "stopped"
 
 
 def test_decode_failure_is_distinct_and_releases_source(tmp_path, monkeypatch):

@@ -117,7 +117,8 @@ class LiveOutput:
             self._journal.truncate(offset)
             raise
 
-    def publish(self, event: dict, snapshot: dict) -> None:
+    def publish(self, event: dict, snapshot: dict, *, check_current=None) -> None:
+        """Commit a snapshot, with optional guards at the filesystem boundaries."""
         if self._journal.closed:
             raise ValueError("Live output is closed")
         record = json.dumps(
@@ -140,9 +141,15 @@ class LiveOutput:
                 stream.write(current)
                 stream.flush()
                 os.fsync(stream.fileno())
+            if check_current is not None:
+                check_current()
             self._append((record + "\n").encode("utf-8"))
+            if check_current is not None:
+                check_current()
             os.replace(staged, self.directory / self.snapshot_name)
             _sync_directory(self.directory)
+            if check_current is not None:
+                check_current()
         finally:
             if staged is not None:
                 staged.unlink(missing_ok=True)

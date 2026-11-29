@@ -1,11 +1,49 @@
 """The shared envelope for recorded occupancy snapshots and the local reader."""
 
 import re
+from functools import cache
+from math import inf
+from pathlib import Path
+from uuid import UUID
 
 DEMONSTRATION_KIND = "parkvision_recorded_demonstration"
+DEMONSTRATION_TTL_SECONDS = 8
 MAX_SNAPSHOT_BYTES = 2_000_000
 ACTIVE_STATUSES = {"streaming", "degraded"}
 STATUSES = ACTIVE_STATUSES | {"starting", "eof", "stopped", "error"}
+
+
+@cache
+def _boot_id():
+    return UUID(Path("/proc/sys/kernel/random/boot_id").read_text().strip()).hex
+
+
+def playback_clock_id():
+    """Identify the Linux boot and monotonic clock namespace shared by local readers."""
+    return f"{_boot_id()}:{Path('/proc/self/ns/time').stat().st_ino}"
+
+
+def playback_seconds_remaining(doc, now):
+    """Return the hard paced lifetime on this clock, or infinity for legacy/offline."""
+    if "playback_deadline" not in doc:
+        return inf
+    deadline = doc["playback_deadline"]
+    if not isinstance(deadline, dict) or doc.get("status") not in ACTIVE_STATUSES:
+        raise ValueError("Invalid demonstration playback deadline")
+    clock_id = deadline.get("clock_id")
+    expires = deadline.get("monotonic_seconds")
+    if (
+        not isinstance(clock_id, str)
+        or not re.fullmatch(r"[0-9a-f]{32}:[0-9]{1,20}", clock_id)
+        or type(expires) not in (int, float)
+        or not 0 <= expires <= 10**12
+    ):
+        raise ValueError("Invalid demonstration playback deadline")
+    try:
+        same_clock = clock_id == playback_clock_id()
+    except OSError, ValueError:
+        same_clock = False
+    return expires - now if same_clock else 0
 
 
 def display_text(value):
