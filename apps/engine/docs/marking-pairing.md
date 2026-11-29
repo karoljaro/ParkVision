@@ -1,5 +1,7 @@
 # Parowanie krawędzi namalowanego pasa — MVP
 
+> Archiwum etapu rozwoju geometrii. Aktualne polecenia i instalacja są w [dokumentacji silnika](../README.md).
+
 ## Ocena danych i zakres
 
 Punktem wyjścia jest commit `2919cdf` z `fit_group_line()`. Przed implementacją

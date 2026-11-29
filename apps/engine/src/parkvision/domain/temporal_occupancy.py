@@ -4,14 +4,17 @@ All clocks are supplied by the caller. No geometry, model scores, IO or wall clo
 is consulted. A confirmed estimate only means repeated occupancy evidence.
 """
 
-from dataclasses import dataclass, replace
-from datetime import datetime
-from math import isfinite
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from math import ceil, isfinite
 from typing import Literal
+
+from .identifiers import domain_id
 
 Occupancy = Literal["occupied", "free", "unknown"]
 Status = Literal["confirmed", "held", "unknown", "stale"]
 Motion = Literal["unassessed", "moving", "stationary"]
+TrustMode = Literal["qualified", "demonstration"]
 
 
 def _text(value: object, name: str) -> None:
@@ -34,8 +37,9 @@ class StreamKey:
     session_id: str
 
     def __post_init__(self) -> None:
-        for name in ("parking_id", "camera_id", "slot_id", "session_id"):
-            _text(getattr(self, name), name)
+        for name in ("parking_id", "camera_id", "slot_id"):
+            domain_id(getattr(self, name), name)
+        _text(self.session_id, "session_id")
         if (
             type(self.configuration_revision) is not int
             or self.configuration_revision < 1
@@ -147,6 +151,7 @@ class Candidate:
 class TemporalState:
     key: StreamKey
     updated_at: datetime
+    trust_mode: TrustMode = field(default="qualified", kw_only=True)
     estimated_state: Occupancy = "unknown"
     status: Status = "unknown"
     reason: str = "no_observations"
@@ -159,6 +164,10 @@ class TemporalState:
     candidate: Candidate | None = None
     hold_since: datetime | None = None
 
+    def __post_init__(self) -> None:
+        if self.trust_mode not in ("qualified", "demonstration"):
+            raise ValueError("Unknown temporal trust mode")
+
 
 @dataclass(frozen=True, slots=True)
 class Update:
@@ -166,9 +175,11 @@ class Update:
     disposition: Literal["accepted", "duplicate", "out_of_order"]
 
 
-def initial_state(key: StreamKey, at: datetime) -> TemporalState:
+def initial_state(
+    key: StreamKey, at: datetime, *, trust_mode: TrustMode = "qualified"
+) -> TemporalState:
     _time(at, "at")
-    return TemporalState(key=key, updated_at=at)
+    return TemporalState(key=key, updated_at=at, trust_mode=trust_mode)
 
 
 def _clock(state: TemporalState, at: datetime) -> None:
@@ -210,13 +221,46 @@ def reset_stream(state: TemporalState, key: StreamKey, at: datetime) -> Temporal
         raise ValueError("Cannot reset into another parking/camera/slot")
     if key == state.key:
         raise ValueError("Reset requires a new session or configuration identity")
-    return replace(initial_state(key, at), reason="stream_reset")
+    return replace(
+        initial_state(key, at, trust_mode=state.trust_mode), reason="stream_reset"
+    )
 
 
 def disconnect(state: TemporalState, at: datetime) -> TemporalState:
     """A known disconnection invalidates the estimate immediately."""
     _clock(state, at)
     return _unknown(state, at, "camera_disconnected")
+
+
+def _expiry_windows(state: TemporalState, policy: TemporalPolicy):
+    if state.last_capture_at is not None:
+        yield state.last_capture_at, policy.max_gap_seconds, "observation_gap"
+    if state.estimated_state != "unknown":
+        yield (
+            state.supporting_evidence.captured_at,
+            policy.max_observation_age_seconds,
+            "evidence_expired",
+        )
+        if state.hold_since is not None:
+            yield state.hold_since, policy.unknown_hold_seconds, "hold_expired"
+    elif state.candidate is not None and state.last_evidence is not None:
+        yield (
+            state.last_evidence.captured_at,
+            policy.max_observation_age_seconds,
+            "evidence_expired",
+        )
+
+
+def estimate_valid_until(
+    state: TemporalState, policy: TemporalPolicy
+) -> datetime | None:
+    """Exclusive deadline for a current estimate if no further evidence arrives."""
+    if state.status not in ("confirmed", "held"):
+        return None
+    return min(
+        basis + timedelta(microseconds=ceil(seconds * 1_000_000))
+        for basis, seconds, _ in _expiry_windows(state, policy)
+    )
 
 
 def _expire(
@@ -229,27 +273,16 @@ def _expire(
     """
     _clock(state, at)
     state = replace(state, updated_at=at)
-    if (
-        state.last_capture_at is not None
-        and (at - state.last_capture_at).total_seconds() >= policy.max_gap_seconds
-    ):
-        return _unknown(state, at, "observation_gap", stale=True)
-    if state.estimated_state != "unknown":
-        support = state.supporting_evidence
-        if (at - support.captured_at).total_seconds() >= (
-            policy.max_observation_age_seconds
-        ):
-            return _unknown(state, at, "evidence_expired", stale=True)
-        if (
-            state.hold_since is not None
-            and (at - state.hold_since).total_seconds() >= policy.unknown_hold_seconds
-        ):
-            return _unknown(state, at, "hold_expired", clear_candidate=False)
-    elif state.candidate is not None and state.last_evidence is not None:
-        if (at - state.last_evidence.captured_at).total_seconds() >= (
-            policy.max_observation_age_seconds
-        ):
-            return _unknown(state, at, "evidence_expired", stale=True)
+    for basis, seconds, reason in _expiry_windows(state, policy):
+        if (at - basis).total_seconds() >= seconds:
+            hold_expired = reason == "hold_expired"
+            return _unknown(
+                state,
+                at,
+                reason,
+                stale=not hold_expired,
+                clear_candidate=not hold_expired,
+            )
     return state
 
 
@@ -292,6 +325,42 @@ def observe_slot(
     Reusing a sequence with conflicting content is an input error. A new session
     or revision requires reset_stream(), including after a sequence restart.
     """
+    if state.trust_mode != "qualified":
+        raise ValueError("Qualified observations require qualified trust mode")
+    return _observe_slot(state, observation, at, policy)
+
+
+def observe_draft_slot(
+    state: TemporalState,
+    observation: SlotObservation,
+    at: datetime,
+    policy: TemporalPolicy,
+    *,
+    free_veto: bool = False,
+    withdraw_free_on_occupied: bool = False,
+) -> Update:
+    """Aggregate demo estimates with callers' explicit grounds to withdraw free."""
+    if state.trust_mode != "demonstration":
+        raise ValueError("Draft observations require demonstration trust mode")
+    if observation.view_confirmed:
+        raise ValueError("Demonstration evidence cannot declare a verified view")
+    if free_veto and observation.state != "unknown":
+        raise ValueError("A free veto requires an unknown observation")
+    if withdraw_free_on_occupied and observation.state != "occupied":
+        raise ValueError("Withdrawal on occupied requires an occupied observation")
+    return _observe_slot(
+        state,
+        observation,
+        at,
+        policy,
+        free_veto=free_veto,
+        withdraw_free_on_occupied=withdraw_free_on_occupied,
+    )
+
+
+def _observe_slot(
+    state, observation, at, policy, *, free_veto=False, withdraw_free_on_occupied=False
+):
     if observation.key != state.key:
         raise ValueError("Mixed stream identity; explicitly reset session/revision")
     state = _expire(state, at, policy)
@@ -311,7 +380,7 @@ def observe_slot(
     state = replace(state, last_observation=observation)
     hard_reason = None
     stale = False
-    if not observation.view_confirmed:
+    if state.trust_mode == "qualified" and not observation.view_confirmed:
         hard_reason = "view_unverified"
     elif observation.frame_status in {
         "dimension_mismatch",
@@ -346,6 +415,8 @@ def observe_slot(
         raw_state, reason = "unknown", "motion_detected"
 
     if raw_state == "unknown":
+        if free_veto and state.estimated_state == "free":
+            return Update(_unknown(state, at, reason), "accepted")
         state = replace(state, candidate=None)
     else:
         state = replace(state, last_evidence=observation)
@@ -389,6 +460,16 @@ def observe_slot(
                 "accepted",
             )
         reason = "pending_confirmation"
+        if withdraw_free_on_occupied and state.estimated_state == "free":
+            return Update(
+                _unknown(
+                    state,
+                    at,
+                    "occupied_evidence_pending_confirmation",
+                    clear_candidate=False,
+                ),
+                "accepted",
+            )
 
     if state.estimated_state != "unknown":
         state = replace(

@@ -4,7 +4,7 @@ Runner zapisuje `snapshot.json` i `events.jsonl`. Adapter Python odczytuje te sa
 
 ## Uruchomienie
 
-W pierwszym terminalu uruchom autoryzowany runner. Przykład odtwarza syntetyczny materiał Stage 2. Plik przetwarzany jest bez czekania na upływ PTS, więc po zakończeniu panel pokaże stan EOF i historię.
+W pierwszym terminalu uruchom autoryzowany runner po [instalacji Occupancy](../engine/README.md#instalacja). Przykład odtwarza syntetyczny materiał Stage 2. Plik przetwarzany jest bez czekania na upływ PTS, więc po zakończeniu panel pokaże stan EOF i historię.
 
 ```bash
 cd /home/karoljaron/Projekty/ParkVision
@@ -12,7 +12,7 @@ DOCS='/home/karoljaron/Dokumenty/ChatGPT/System parkingowy'
 STAGE2="$DOCS/live-occupancy-mvp-stage2-2026-11-21"
 OUTPUT="$DOCS/parkvision-dashboard-local"
 
-research/paint-segmentation/.venv/bin/python -m research.occupancy.live \
+parkvision-occupancy-live \
   --video "$STAGE2/fixture/view-recovery.mkv" \
   --video-anchor 2026-11-21T09:00:00+00:00 \
   --configuration apps/engine/examples/parking-setup-v1.json \
@@ -40,11 +40,15 @@ Otwórz [panel](http://127.0.0.1:8765/) lub [bieżący stan JSON](http://127.0.0
 
 Dla RTSP użyj odpowiednich parametrów runnera, zatwierdzonej geometrii tej kamery i zatwierdzonej referencji widoku. Adapter pozostaje taki sam. Nie kopiuj konfiguracji syntetycznej jako geometrii rzeczywistej kamery. [Instrukcja runnera i Camera Integrity](../engine/docs/live-occupancy.md)
 
+## Odtwarzanie z roboczą geometrią
+
+Otwórz [panel demonstracyjny](http://127.0.0.1:8765/demo). Po zainstalowaniu silnika w środowisku Occupancy uruchom odtwarzacz z tym samym katalogiem wyników. Użyj `parkvision-occupancy-demo --help`, aby wyświetlić wymagane argumenty. Panel pobiera próbkę z `GET /api/v1/demonstration` i pokazuje obraz, PTS oraz estymaty jako jedną całość po zdekodowaniu klatki. Publikacja jest ważna przez 8 s. Panel usuwa próbkę po wygaśnięciu lub odebraniu stanu końcowego. [Instalacja silnika w środowisku Occupancy](../engine/README.md#instalacja) · [Parametry odtwarzacza](../engine/docs/live-occupancy.md#odtwarzanie-demonstracyjne)
+
 ## Stan i ważność
 
 - **Na żywo** oznacza zdrowe źródło RTSP i aktualną zgodność widoku. Miejsce zwiększa licznik wolnych wyłącznie wtedy, gdy runner oznaczył je `confirmed/free`, a publikacja, dowód widoku i dowód miejsca są ważne. Potwierdzone zajęte podlegają tym samym terminom. Przeterminowana obserwacja ma status nieaktualny.
 - **Nagranie demo** pokazuje rezultat na osi zapisanego PTS. Liczniki dotyczą tego materiału w chwili wskazanej przez runner, a koniec pliku wycofuje dostępność. Panel nie używa czasu PTS jako daty wygaśnięcia względem czasu bieżącego.
-- **Podtrzymane** pokazuje stan `held` z runnera. Nie zwiększa potwierdzonej dostępności. Region diagnostyczny wypada z projekcji i liczników.
+- **Podtrzymane** pokazuje stan `held` z runnera. Nie zwiększa potwierdzonej dostępności. Widok RTSP stosuje termin ważności estymaty z silnika. Starszy wiersz `held` bez terminu jest traktowany na żywo jako `unknown`. Region diagnostyczny wypada z projekcji i liczników.
 - Adapter respektuje ścisłe terminy dowodu z runnera. Dodatkowo snapshot RTSP jest ważny maksymalnie 5 s od publikacji na hoście. Przeglądarka wygasza stan własnym zegarem, również gdy odpowiedź nie nadchodzi. Po błędzie API oczekuje na nowszą obserwację lub nową sesję z własnym aktualnym dowodem.
 - Przy utracie sygnału, zmianie bądź braku potwierdzenia widoku panel pokazuje przyczynę i wycofuje dostępność. Po odzyskaniu status pochodzi z nowej sesji runnera. Liczba wymaganych obserwacji i odstępy pozostają w Temporal Occupancy.
 

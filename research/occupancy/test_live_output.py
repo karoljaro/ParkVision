@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from research.occupancy import live_output
 from research.occupancy.live_output import LiveOutput
 
 
@@ -75,7 +74,9 @@ def test_failed_atomic_replace_leaves_previous_snapshot_valid(tmp_path, monkeypa
             assert json.loads(target.read_bytes()) == old
             raise OSError("interrupted before replace")
 
-        monkeypatch.setattr(live_output.os, "replace", interrupted_replace)
+        monkeypatch.setattr(
+            "parkvision.capture.occupancy_output.os.replace", interrupted_replace
+        )
         with pytest.raises(OSError, match="interrupted before replace"):
             writer.publish({"event": "observation"}, current)
 

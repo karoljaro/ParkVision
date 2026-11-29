@@ -176,6 +176,7 @@ def test_current_held_unknown_stale_and_occupied_partition_physical_sites():
             slot("slot-06", "confirmed", "occupied"),
         ]
     )
+    doc["slots"][2]["estimate_valid_until"] = at(2)
     data = current_status(snapshot(doc), NOW)
     assert data["availability_counts"] == {
         "physical_total": 5,
@@ -356,3 +357,67 @@ def test_http_status_history_health_and_read_only_surface(tmp_path):
         finally:
             server.shutdown()
             thread.join()
+
+
+
+@pytest.mark.parametrize("kind, expected", [("rtsp", "unknown"), ("video", "held")])
+def test_legacy_held_without_deadline_is_readable(kind, expected):
+    doc = example(kind)
+    doc["slots"][0] = slot(temporal="held")
+    now = NOW if kind == "rtsp" else NOW + timedelta(days=1)
+    current = current_status(snapshot(doc), now)
+    assert current["slots"][0]["effective_status"] == expected
+    assert not current["slots"][0]["confirmed_available"]
+
+
+def test_v1_legacy_session_survives_appending_a_new_publication(tmp_path):
+    snapshot_path = tmp_path / "snapshot.json"
+    journal_path = tmp_path / "events.jsonl"
+    name = "night/ /shift"
+    legacy = example("video")
+    legacy.update(run_id="a" * 32, requested_session_id=name)
+    legacy["session_id"] = f"{name}/{legacy['run_id']}/0"
+    current = example("video")
+    current_name = "night+shift/Żółć"
+    current.update(run_id="b" * 32, requested_session_id=current_name)
+    current["session_id"] = f"{current_name}/{current['run_id']}/0"
+
+    def publish(data, kind):
+        with LiveOutput(tmp_path) as output:
+            output.publish(
+                {
+                    "schema_version": 1,
+                    "event": kind,
+                    "event_index": 0,
+                    "snapshot": data,
+                },
+                data,
+            )
+
+    def history():
+        return read_history(journal_path, 10)["events"]
+
+    publish(legacy, "eof")
+    assert read_snapshot(snapshot_path)["session_id"] == legacy["session_id"]
+    assert [event["session_id"] for event in history()] == [legacy["session_id"]]
+    published_records = journal_path.read_bytes()
+
+    publish(current, "session_started")
+
+    assert journal_path.read_bytes().startswith(published_records)
+    assert read_snapshot(snapshot_path)["session_id"] == current["session_id"]
+    events = history()
+    assert [event["session_id"] for event in events] == [
+        legacy["session_id"],
+        current["session_id"],
+    ]
+    assert events[1]["session_reset"]
+
+
+def test_v1_legacy_session_still_requires_matching_requested_name():
+    doc = example("video")
+    doc["run_id"] = "a" * 32
+    doc["session_id"] = f"night/ /shift/{doc['run_id']}/0"
+    doc["requested_session_id"] = "night/shift"
+    with pytest.raises(StateError, match="invalid_snapshot"):
+        snapshot(doc)

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -9,6 +10,10 @@ from research.occupancy import live, replay
 from research.occupancy.live_output import LiveOutput
 from research.occupancy.models import CONVNEXT_SHA256, SLOT_SHA256
 from research.occupancy.observe import ObservationSetup
+
+from apps.dashboard.state import current_status, read_history, read_snapshot, snapshot
+from parkvision.occupancy.inference import InferenceResult
+from parkvision.occupancy.observe import ObservationRequest, evaluate_frame
 
 from parkvision.capture.camera_integrity import IntegrityResult
 from parkvision.capture.frame import Frame
@@ -289,22 +294,29 @@ def test_nonmonotonic_capture_fails_closed(tmp_path):
     "mismatch", ["backend", "checkpoint", "configuration", "session"]
 )
 def test_changed_identity_does_not_mutate_temporal_state(tmp_path, mismatch):
-    _, logged, _ = execute(tmp_path, [(at(0), frame(0))])
-    doc = observation_events(logged)[0]["observation"]
     session = new_session()
     session.start(at(0))
-    doc["source_session"] = session.session_id
+    request = ObservationRequest(
+        session.session_id, 0, at(0), at(0), 10, True, session.backend, "test", None
+    )
+    evaluation = evaluate_frame(session.setup, request, frame(0).frame.image, Model)
     before = session.states.copy()
     if mismatch == "backend":
-        doc["provenance"]["selected_model"] = "convnext-roi4"
+        evaluation = replace(
+            evaluation, request=replace(request, model="convnext-roi4")
+        )
     elif mismatch == "checkpoint":
-        doc["provenance"]["models"]["per_slot"]["sha256"] = "a" * 64
+        evaluation = replace(evaluation, models={"per_slot": {"sha256": "a" * 64}})
     elif mismatch == "configuration":
-        doc["configuration_sha256"] = "a" * 64
+        evaluation = replace(
+            evaluation, setup=replace(session.setup, configuration_sha256="a" * 64)
+        )
     else:
-        doc["source_session"] = "previous-session"
+        evaluation = replace(
+            evaluation, request=replace(request, session_id="previous-session")
+        )
     with pytest.raises(ValueError, match="Mixed|pinned"):
-        session.apply(doc, at(0), 0)
+        session.apply(evaluation, at(0), 0)
     assert session.states == before
 
 
@@ -484,3 +496,137 @@ def test_expired_view_discards_in_flight_inference(tmp_path):
     last = observation_events(logged)[-1]
     assert last["observation"]["status"] == "view_unverified"
     assert counts(last)["unknown"] == 1
+
+
+@pytest.mark.parametrize("requested", ["night+test", "ą" * 120 + "/" + "x" * 84])
+def test_ids_round_trip_from_approved_configuration_through_history(
+    tmp_path, requested
+):
+    document = json.loads(CONFIGURATION.read_bytes())
+    old = "slot-01"
+    slot_id = "ą+ /" + "b" * 156
+    assert len(slot_id) == 160
+    for row in document["slots"]:
+        if row["id"] == old:
+            row["id"] = slot_id
+    for projection in document["projections"]:
+        if projection["parking_slot_id"] == old:
+            projection["parking_slot_id"] = slot_id
+    path = tmp_path / "approved.json"
+    path.write_text(json.dumps(document))
+    setup = ObservationSetup.read(path, "camera-east")
+
+    def session():
+        return live.LiveSession(
+            setup, "synthetic-parking", requested, "acpds-rcnn", ("slot-02",)
+        )
+
+    first = session()
+    execute(tmp_path, [(at(i), frame(i)) for i in range(3)], session=first)
+    second = session()
+    execute(tmp_path, [(at(0), frame(0))], session=second)
+    assert second.run_id != first.run_id
+    directory = tmp_path / "output"
+    active = read_snapshot(directory / "snapshot.json")
+    assert active["session_id"] == f"{requested}/{second.run_id}/0"
+    assert active["slots"][0]["slot_id"] == slot_id
+    history = read_history(directory / "events.jsonl", 50)["events"]
+    assert {entry["run_id"] for entry in history} == {first.run_id, second.run_id}
+    assert any(row["slot_id"] == slot_id for entry in history for row in entry["slots"])
+
+
+@pytest.mark.parametrize(
+    "name", ["", " x", "x\t", "x//y", "x" * 121, "x" * 120 + "/" + "y" * 85]
+)
+def test_rejects_invalid_session_id_before_run(name):
+    with pytest.raises(ValueError, match="Requested session ID"):
+        live.LiveSession(new_session().setup, "synthetic-parking", name, "acpds-rcnn")
+
+
+def test_live_session_rejects_second_run_without_touching_state_or_output(tmp_path):
+    session = new_session()
+    execute(tmp_path, [(at(0), frame(0))], session=session)
+    state = session.states.copy()
+    previous = (session.session_id, session.last_sequence, session.updated_at)
+    directory = tmp_path / "output"
+    journal = (directory / "events.jsonl").read_bytes()
+    source = Events([(at(0), frame(0))])
+    with LiveOutput(directory) as output, pytest.raises(ValueError, match="single-use"):
+        live.run_live(
+            session,
+            source,
+            output,
+            Model,
+            source_id="new-source",
+            video_anchor=ANCHOR,
+            view_confirmed=True,
+        )
+    assert previous == (session.session_id, session.last_sequence, session.updated_at)
+    assert session.states == state
+    assert not source.closed
+    assert (directory / "events.jsonl").read_bytes() == journal
+
+
+@pytest.mark.parametrize(
+    "fails, reference, expected",
+    [
+        (set(), FixedView(), "success"),
+        ({0}, FixedView(), "success"),
+        ({0, 3}, FixedView(), "failed"),
+        (set(), None, "diagnostic"),
+    ],
+)
+def test_source_eof_and_analysis_have_independent_outcomes(
+    tmp_path, fails, reference, expected
+):
+    class SometimesBroken(Model):
+        def predict(self, frame, projections):
+            if frame.sequence in fails:
+                raise RuntimeError("controlled model failure")
+            return super().predict(frame, projections)
+
+    events = [(at(i), frame(i)) for i in range(2)] + [(at(2), FrameEvent("eof"))]
+    stats, logged, _ = execute(
+        tmp_path, events, loader=SometimesBroken, reference=reference
+    )
+    assert stats["source_status"] == "eof"
+    assert stats["analysis_status"] == expected
+    assert stats["inference_attempts"] == (0 if reference is None else 2)
+    assert stats["successful_inferences"] == stats["inference_attempts"] - len(fails)
+    assert stats["inference_errors"] == len(fails)
+    assert stats["observations_skipped_by_gates"] == (2 if reference is None else 0)
+    final = logged[-1]
+    assert final["event"] == "eof"
+    assert final["snapshot"]["source"]["analysis_status"] == expected
+    assert counts(final)["confirmed_free"] == 0
+
+
+def test_reordered_typed_roi_scores_and_held_deadline_reach_reader(tmp_path):
+    class Reordered(Model):
+        def predict_frame(self, frame, projections, *, timings=None):
+            return InferenceResult(
+                {"slot-02": 0.99, "slot-01": 0.01 if frame.sequence < 9 else 0.5},
+                (),
+            )
+
+    _, logged, _ = execute(
+        tmp_path,
+        [(at(i), frame(i)) for i in range(4)],
+        realtime=True,
+        loader=Reordered,
+    )
+    evaluated = observation_events(logged)
+    rows = evaluated[2]["observation"]["observations"]
+    assert [(row["slot_id"], row["state"]) for row in rows] == [
+        ("slot-01", "free"),
+        ("slot-02", "occupied"),
+    ]
+    result = evaluated[3]["snapshot"]
+    assert result["slots"][0]["temporal_status"] == "held"
+    assert result["slots"][0]["estimate_valid_until"] == at(6).isoformat()
+    data = snapshot(result)
+    just_before = current_status(data, at(5.999999))
+    assert just_before["slots"][0]["effective_status"] == "held"
+    at_boundary = current_status(data, at(6))
+    assert at_boundary["slots"][0]["effective_status"] == "stale"
+    assert at_boundary["availability_counts"]["confirmed_free"] == 0

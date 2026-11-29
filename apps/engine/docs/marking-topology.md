@@ -1,5 +1,7 @@
 # Kandydaci przecięć i zakończeń — MVP
 
+> Archiwum etapu rozwoju geometrii. Aktualne polecenia i instalacja są w [dokumentacji silnika](../README.md).
+
 Etap rozszerza diagnostykę po parowaniu z commita `27909f0`. Przed zmianami
 drzewo robocze było czyste, a pełny pytest przechodził: 637 testów. Nie zmienia
 LSD, `segment_merging.py`, dopasowania, parowania, domenowego `Point`/`Polygon`

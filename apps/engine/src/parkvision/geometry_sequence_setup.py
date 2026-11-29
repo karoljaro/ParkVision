@@ -15,7 +15,7 @@ from .detection.multi_frame import (
     analyze_frames,
 )
 from .domain.types import CameraId, ParkingId
-from .geometry_setup import _export_geometry, _png_bytes, _read_reference
+from .geometry_setup_export import _export_geometry, _png_bytes, _read_reference
 
 
 def _sequence_preview(images: list, result: MultiFrameInitialization) -> np.ndarray:

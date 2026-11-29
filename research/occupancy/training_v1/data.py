@@ -17,25 +17,19 @@ from urllib.request import urlopen
 import cv2
 import numpy as np
 
+from parkvision.occupancy.assets import file_hash as file_hash
+from parkvision.occupancy.roi4 import RECIPE as RECIPE, encode_slot as encode_slot
+
 COMMIT = "9218800c4eb2b7c1b17b51c8cdb07ad51686f8a2"
 BASE = f"https://raw.githubusercontent.com/DSBD-Research/MetaPKLot-Dataset/{COMMIT}/"
 VIEWS = {
     "UFPR04": ("PKLot", "ufpr04_spots", "ufpr", "train", "CC-BY-4.0"),
     "UFPR05": ("PKLot", "ufpr05_spots", "ufpr", "train", "CC-BY-4.0"),
 }
-RECIPE = {"size": 224, "context": 0.25, "format": "RGB+ROI-mask-letterbox-v1"}
 
 
 def digest(raw: bytes) -> str:
     return sha256(raw).hexdigest()
-
-
-def file_hash(path: Path) -> str:
-    h = sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
 def blob_hash(raw: bytes) -> str:
@@ -100,36 +94,6 @@ def polygon(annotation: dict, width: int, height: int) -> list[list[float]]:
     ):
         raise ValueError("Invalid or out-of-frame polygon")
     return points.tolist()
-
-
-def encode_slot(image: np.ndarray, points: list, size=224, context=0.25):
-    """RGB uint8 and target mask share one crop/letterbox without cutting ROI.
-
-    Input image is RGB. The mask marks the ground footprint; the surrounding
-    context remains visible (including the elevated body of a parked vehicle).
-    """
-    height, width = image.shape[:2]
-    xy = np.asarray(points, dtype=np.float32)
-    left, top = np.floor(xy.min(axis=0)).astype(int)
-    right, bottom = np.ceil(xy.max(axis=0)).astype(int) + 1
-    margin = int(np.ceil(max(right - left, bottom - top) * context))
-    left, top = max(0, left - margin), max(0, top - margin)
-    right, bottom = min(width, right + margin), min(height, bottom + margin)
-    if right <= left or bottom <= top:
-        raise ValueError("Empty crop")
-    rgb = image[top:bottom, left:right]
-    mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
-    cv2.fillPoly(mask, [np.rint(xy - [left, top]).astype(np.int32)], 255)
-    scale = size / max(rgb.shape[:2])
-    w, h = max(1, round(rgb.shape[1] * scale)), max(1, round(rgb.shape[0] * scale))
-    rgb = cv2.resize(rgb, (w, h), interpolation=cv2.INTER_AREA)
-    mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
-    encoded = np.zeros((size, size, 4), dtype=np.uint8)
-    encoded[:, :, :3] = [124, 116, 104]  # approximate ImageNet mean padding
-    x, y = (size - w) // 2, (size - h) // 2
-    encoded[y : y + h, x : x + w, :3] = rgb
-    encoded[y : y + h, x : x + w, 3] = mask
-    return encoded, [int(v) for v in (left, top, right, bottom)]
 
 
 def archive_data(path: Path, member: str) -> dict:

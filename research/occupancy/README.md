@@ -11,17 +11,14 @@ oraz [osobny workflow widoczności](visibility_v2/README.md).
 
 ## Uruchomienie
 
-Korzystaj z istniejącego środowiska research, które ma Torch 2.14.1+cu126,
-torchvision 0.29.1+cu126, NumPy i OpenCV. Skrypt odnajduje modele domenowe
-w `apps/engine/src`. Model działa domyślnie na CPU, a `--device cuda`
-wybiera dostępną kartę. Nie ma pobierania wag w trakcie obserwacji.
+Instrukcje instalacji i uruchamiania bieżącego Occupancy są w [dokumentacji silnika](../../apps/engine/README.md). Historyczne polecenia `python -m research.occupancy.{observe,live,demo}` delegują do zainstalowanego pakietu. Trening, przygotowanie danych i replay pozostają w katalogu badawczym.
 
-Przykład z katalogu repozytorium po ustawieniu zmiennych na rzeczywiste
+Przykład po ustawieniu zmiennych na rzeczywiste
 dane. `capture_time` musi być czasem pozyskania ze strefą. `asset_file`
 wskazuje opis lokalnych wag podany poniżej.
 
 ```bash
-research/paint-segmentation/.venv/bin/python research/occupancy/observe.py \
+parkvision-occupancy-observe \
   --configuration "$configuration_path" --camera-id "$camera_id" \
   --image "$image_path" --captured-at "$capture_time" \
   --session-id "$session_id" --max-age-seconds 60 --view-confirmed \
