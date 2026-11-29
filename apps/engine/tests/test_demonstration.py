@@ -15,6 +15,7 @@ from parkvision.demonstration import demonstrate_video
 from parkvision import demonstration
 from parkvision.capture.occupancy_output import DemonstrationOutput, LiveOutput
 from parkvision.capture.occupancy_source import FrameEvent
+from parkvision.detection.assignment_continuity import AssignmentContinuity
 from parkvision.detection.occupancy_rules import assess_demonstration, assign_vehicles
 from parkvision.domain.geometry import Point, Polygon
 from parkvision.domain.slot_projection import SlotProjection
@@ -191,7 +192,7 @@ def _make_inputs(tmp_path, *, frames=6, camera_name="Camera", label="R01"):
     writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 1, (64, 48))
     assert writer.isOpened()
     for i in range(frames):
-        writer.write(np.full_like(image, i * 40))
+        writer.write(np.full_like(image, (i * 40) % 256))
     writer.release()
     reference = tmp_path / "reference.png"
     assert cv2.imwrite(str(reference), image)
@@ -300,6 +301,183 @@ def test_vehicle_conflict_withdraws_stable_free_until_three_new_clean_samples(tm
         ("unknown", "unknown"),
     ] * 3
     assert (rows[6]["estimate"], rows[6]["temporal"]) == ("free", "stable")
+
+
+@pytest.mark.parametrize("confirmed_arrival", [True, False])
+def test_assigned_occupied_withdraws_free_without_confirming_one_frame(
+    tmp_path, confirmed_arrival
+):
+    inputs = _make_inputs(tmp_path, frames=7)
+
+    class ArrivingVehicle(Model):
+        def predict(self, frame, projections):
+            present = frame.sequence >= 3 if confirmed_arrival else frame.sequence == 3
+            return ([0.99], [detect([12, 5, 44, 36])]) if present else ([0.01], [])
+
+    result = demonstrate_video(**inputs, model_loader=ArrivingVehicle)
+    frames = _journal(inputs["directory"], result["run_id"])[1:-1]
+    rows = [frame["slots"][0] for frame in frames]
+    assert rows[2]["estimate"] == "free"
+    assert rows[3]["raw"] == "occupied" and rows[3]["assigned"] == [0]
+    assert rows[3]["estimate"] == rows[4]["estimate"] == "unknown"
+    if confirmed_arrival:
+        assert rows[5]["estimate"] == "occupied"
+    else:
+        assert rows[5]["estimate"] == "unknown" and rows[6]["estimate"] == "free"
+
+
+def test_demo_preserves_previous_owner_when_contact_proxy_disagrees(tmp_path):
+    inputs = _make_inputs(tmp_path, frames=7)
+    annotation = json.loads(inputs["annotation"].read_text())
+    annotation["shapes"][0]["points"] = [[10, 10], [40, 10], [40, 32], [10, 32]]
+    inputs["annotation"].write_text(json.dumps(annotation))
+    inputs["annotation_sha256"] = sha256(inputs["annotation"].read_bytes()).hexdigest()
+
+    class ReversingVehicle(Model):
+        def predict(self, frame, projections):
+            if frame.sequence <= 3:
+                return [0.99], [detect([10, 0, 40, 34])]
+            return [0.01], [
+                (
+                    detect([10, 16, 40, 48], "truck")
+                    if frame.sequence == 4
+                    else detect([10, 16, 40, 48])
+                )
+            ]
+
+    result = demonstrate_video(**inputs, model_loader=ReversingVehicle)
+    frames = _journal(inputs["directory"], result["run_id"])[1:-1]
+    rows = [frame["slots"][0] for frame in frames]
+    assert rows[3]["estimate"] == "occupied"
+    assert all(r["raw"] == "unknown" and r["tracked"] == [0] for r in rows[4:])
+    assert all(r["reason"] == "tracked_vehicle_leaving_slot" for r in rows[4:])
+    assert all(
+        r["estimate"] == "occupied" and r["temporal"] == "held" for r in rows[4:]
+    )
+
+
+def _departure_inputs(tmp_path, *, neighbor=False):
+    inputs = _make_inputs(tmp_path, frames=9)
+    annotation = json.loads(inputs["annotation"].read_text())
+    (original,) = annotation["shapes"]
+    original["points"] = [[3, 3], [23, 3], [23, 23], [3, 23]]
+    if neighbor:
+        annotation["shapes"].append(
+            {
+                **original,
+                "label": "neighbor",
+                "description": "R02",
+                "points": [[3, 34.5], [23, 34.5], [23, 45], [3, 45]],
+            }
+        )
+    inputs["annotation"].write_text(json.dumps(annotation))
+    inputs["annotation_sha256"] = sha256(inputs["annotation"].read_bytes()).hexdigest()
+    return inputs
+
+
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_duplicate_departure_boxes_do_not_make_free_depend_on_order(
+    tmp_path, reverse_order
+):
+    inputs = _departure_inputs(tmp_path)
+    # Equally close to the previous bbox, with 31% and 29% ROI coverage.
+    aliases = [detect([5, 15.25, 21, 41.25]), detect([5, 15.75, 21, 41.75])]
+    if reverse_order:
+        aliases.reverse()
+
+    class ReversingVehicle(Model):
+        def predict(self, frame, projections):
+            if frame.sequence <= 3:
+                return [0.99], [detect([5, 3, 21, 29])]
+            if frame.sequence == 4:
+                return [0.01], [detect([5, 15.5, 21, 41.5])]
+            return [0.01], aliases if frame.sequence == 5 else []
+
+    result = demonstrate_video(**inputs, model_loader=ReversingVehicle)
+    frames = _journal(inputs["directory"], result["run_id"])[1:-1]
+    rows = [frame["slots"][0] for frame in frames]
+    assert (rows[5]["raw"], rows[5]["reason"]) == (
+        "unknown",
+        "tracked_vehicle_leaving_slot",
+    )
+    assert rows[5]["tracked"] == [int(reverse_order)]
+    assert rows[7]["estimate"] == "unknown"
+    assert (rows[8]["estimate"], rows[8]["temporal"]) == ("free", "stable")
+
+
+@pytest.mark.parametrize("with_alias", [False, True])
+def test_departure_box_cannot_veto_free_when_alias_is_assigned_to_neighbor(
+    tmp_path, with_alias
+):
+    inputs = _departure_inputs(tmp_path, neighbor=True)
+    unassigned = detect([5, 15.25, 21, 41.25])
+    assigned_to_neighbor = detect([5, 15.75, 21, 41.75])
+
+    class ReversingVehicle(Model):
+        def predict(self, frame, projections):
+            if frame.sequence <= 3:
+                neighbor_score = 0.99 if frame.sequence == 3 else 0.01
+                return [0.99, neighbor_score], [detect([5, 3, 21, 29])]
+            if frame.sequence == 4:
+                return [0.01, 0.99], [unassigned]
+            detections = [assigned_to_neighbor]
+            if with_alias and frame.sequence <= 6:
+                detections.insert(0, unassigned)
+            return [0.01, 0.99], detections
+
+    result = demonstrate_video(**inputs, model_loader=ReversingVehicle)
+    frames = _journal(inputs["directory"], result["run_id"])[1:-1]
+    original, neighbor = frames[5]["slots"]
+    assert neighbor["assigned"] == [int(with_alias)]
+    assert neighbor["estimate"] == "occupied"
+    assert (original["raw"], original["reason"]) == ("free", None)
+    assert (frames[7]["slots"][0]["estimate"], frames[7]["slots"][0]["temporal"]) == (
+        "free",
+        "stable",
+    )
+
+
+def _continuity_row(raw="free", assigned=(), occluders=()):
+    return {"raw": raw, "assigned": assigned, "occluders": occluders}
+
+
+@pytest.mark.parametrize(
+    "interruption", ["gap", "ambiguous", "bus", "assigned", "reset"]
+)
+def test_departure_track_is_lost_on_ambiguous_or_interrupted_identity(interruption):
+    geometry = [projection("one", 0, 0, 100, 100), projection("two", 100, 0, 199, 100)]
+    tracker = AssignmentContinuity(geometry, 200, 200, max_seconds=3)
+    rows = {"one": _continuity_row("occupied", [0]), "two": _continuity_row()}
+    assert tracker.observe(rows, [detect([20, 20, 70, 85])], 0, ["one"]) == {}
+    rows["one"] = _continuity_row()
+    candidates = [detect([20, 20, 70, 85])]
+    pts = 1
+    if interruption == "gap":
+        pts = 2
+    elif interruption == "ambiguous":
+        candidates.append(detect([25, 20, 75, 85]))
+        candidates[0] = detect([15, 20, 65, 85])
+    elif interruption == "bus":
+        candidates = [detect([20, 20, 70, 85], "bus")]
+    elif interruption == "assigned":
+        rows["two"] = _continuity_row("occupied", [0])
+    else:
+        tracker.clear()
+    assert tracker.observe(rows, candidates, pts, []) == {}
+    rows["two"] = _continuity_row()
+    assert tracker.observe(rows, [detect([20, 20, 70, 85])], pts + 1, []) == {}
+
+
+def test_continuity_expires_without_refresh_from_classifier_free():
+    geometry = [projection("slot", 0, 0, 100, 100)]
+    tracker = AssignmentContinuity(geometry, 200, 200, max_seconds=3)
+    detection = [detect([10, 10, 75, 85])]
+    tracker.observe({"slot": _continuity_row("occupied", [0])}, detection, 0, ["slot"])
+    for pts in (1, 2, 3):
+        assert tracker.observe({"slot": _continuity_row()}, detection, pts, []) == {
+            "slot": 0
+        }
+    assert tracker.observe({"slot": _continuity_row()}, detection, 4, []) == {}
 
 
 def test_unpinned_video_is_rejected_before_model_loading(tmp_path):

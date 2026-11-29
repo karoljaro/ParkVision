@@ -7,6 +7,7 @@ import numpy as np
 
 BASELINE_ID = "occupancy-offline-baseline-v1"
 DEMONSTRATION_RULE = "lower-box-support-v2"
+VEHICLE_TYPES = frozenset({"car", "bus", "truck", "motorcycle"})
 
 
 def intersection_area(box, polygon):
@@ -49,15 +50,19 @@ def assign_vehicles(projections, width, height, detections):
     return assigned
 
 
-def _vehicle_evidence(projections, width, height, detections, *, demonstration=False):
-    """Return assignment and optional evidence that makes a demo slot ambiguous."""
-    polygons = {
+def projection_polygons(projections, width, height):
+    return {
         p.parking_slot_id: np.array(
             [(v.x, v.y) for v in p.polygon.vertices], dtype=np.float32
         )
         * np.float32((width - 1, height - 1))
         for p in projections
     }
+
+
+def _vehicle_evidence(projections, width, height, detections, *, demonstration=False):
+    """Return assignment and optional evidence that makes a demo slot ambiguous."""
+    polygons = projection_polygons(projections, width, height)
     assignments = {slot_id: [] for slot_id in polygons}
     competition = {slot_id: [] for slot_id in polygons}
     uncertain = {slot_id: [] for slot_id in polygons}
@@ -77,12 +82,7 @@ def _vehicle_evidence(projections, width, height, detections, *, demonstration=F
             or box[3] <= box[1]
         ):
             raise ValueError("Invalid detector output")
-        if score < 0.60 or detection["category"] not in {
-            "car",
-            "bus",
-            "truck",
-            "motorcycle",
-        }:
+        if score < 0.60 or detection["category"] not in VEHICLE_TYPES:
             continue
         box_area = (box[2] - box[0]) * (box[3] - box[1])
         overlap = {

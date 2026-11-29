@@ -314,18 +314,30 @@ def observe_draft_slot(
     policy: TemporalPolicy,
     *,
     free_veto: bool = False,
+    withdraw_free_on_occupied: bool = False,
 ) -> Update:
-    """Aggregate demo estimates, withdrawing held free on explicit conflict."""
+    """Aggregate demo estimates with callers' explicit grounds to withdraw free."""
     if state.trust_mode != "demonstration":
         raise ValueError("Draft observations require demonstration trust mode")
     if observation.view_confirmed:
         raise ValueError("Demonstration evidence cannot declare a verified view")
     if free_veto and observation.state != "unknown":
         raise ValueError("A free veto requires an unknown observation")
-    return _observe_slot(state, observation, at, policy, free_veto=free_veto)
+    if withdraw_free_on_occupied and observation.state != "occupied":
+        raise ValueError("Withdrawal on occupied requires an occupied observation")
+    return _observe_slot(
+        state,
+        observation,
+        at,
+        policy,
+        free_veto=free_veto,
+        withdraw_free_on_occupied=withdraw_free_on_occupied,
+    )
 
 
-def _observe_slot(state, observation, at, policy, *, free_veto=False):
+def _observe_slot(
+    state, observation, at, policy, *, free_veto=False, withdraw_free_on_occupied=False
+):
     if observation.key != state.key:
         raise ValueError("Mixed stream identity; explicitly reset session/revision")
     state = _expire(state, at, policy)
@@ -425,6 +437,16 @@ def _observe_slot(state, observation, at, policy, *, free_veto=False):
                 "accepted",
             )
         reason = "pending_confirmation"
+        if withdraw_free_on_occupied and state.estimated_state == "free":
+            return Update(
+                _unknown(
+                    state,
+                    at,
+                    "occupied_evidence_pending_confirmation",
+                    clear_candidate=False,
+                ),
+                "accepted",
+            )
 
     if state.estimated_state != "unknown":
         state = replace(

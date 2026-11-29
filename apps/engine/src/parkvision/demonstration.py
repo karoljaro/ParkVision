@@ -23,6 +23,7 @@ from .demonstration_snapshot import (
     snapshot_fields,
     video_basename,
 )
+from .detection.assignment_continuity import AssignmentContinuity
 from .detection.occupancy_rules import DEMONSTRATION_RULE, assess_demonstration
 from .domain.temporal_occupancy import (
     SlotObservation,
@@ -217,7 +218,7 @@ def demonstrate_video(
         "draft_sha256": None,
         "backend": backend,
         "detector_profile": detector_profile,
-        "rule": DEMONSTRATION_RULE,
+        "rule": f"{DEMONSTRATION_RULE}:assignment-continuity-v1",
         "camera_integrity": "unverifiable",
     }
 
@@ -336,6 +337,9 @@ def demonstrate_video(
                 for slot, key in keys.items()
             }
             policy = TemporalPolicy()
+            continuity = AssignmentContinuity(
+                projections, width, height, max_seconds=policy.unknown_hold_seconds
+            )
 
             clock_id = None
             if pace:
@@ -415,7 +419,29 @@ def demonstrate_video(
                     rows = assess_demonstration(
                         projections, width, height, probabilities, detections
                     )
+                    before_continuity = perf_counter() if profile else None
+                    tracked = continuity.observe(
+                        rows,
+                        detections,
+                        pts,
+                        (
+                            slot
+                            for slot, state in states.items()
+                            if state.estimated_state == "occupied"
+                        ),
+                    )
+                    if before_continuity is not None:
+                        timings["assignment_continuity_seconds"] = (
+                            perf_counter() - before_continuity
+                        )
+                    for slot, index in tracked.items():
+                        rows[slot].update(
+                            raw="unknown",
+                            reason="tracked_vehicle_leaving_slot",
+                            tracked=[index],
+                        )
                 except OSError, ValueError, RuntimeError, cv2.error:
+                    continuity.clear()
                     reason = "inference_error"
                     failures += 1
                     consecutive_failures += 1
@@ -460,15 +486,20 @@ def demonstrate_video(
                         at,
                         policy,
                         free_veto=row["raw"] == "unknown"
-                        and any(
-                            row[field]
-                            for field in (
-                                "assigned",
-                                "competing",
-                                "uncertain",
-                                "occluders",
+                        and (
+                            bool(row.get("tracked"))
+                            or any(
+                                row[field]
+                                for field in (
+                                    "assigned",
+                                    "competing",
+                                    "uncertain",
+                                    "occluders",
+                                )
                             )
                         ),
+                        withdraw_free_on_occupied=row["raw"] == "occupied"
+                        and bool(row["assigned"]),
                     )
                     if update.disposition != "accepted":
                         raise ValueError("Nonmonotonic demonstration observation")
