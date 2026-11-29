@@ -33,6 +33,7 @@ from .domain.temporal_occupancy import (
     observe_draft_slot,
 )
 from .labelme_configuration import load_labelme_configuration
+from .occupancy.inference import predict_frame
 
 # The clips' origin time is unknown. Temporal differences are computed from
 # decoded PTS and the only capture clock exported is PTS.
@@ -83,18 +84,18 @@ def _render(image, outlines, labels, rows, detections):
     relevant = {
         index
         for row in rows.values()
-        for key in ("assigned", "competing", "uncertain", "occluders")
-        for index in row[key]
+        for key in ("assigned", "competing", "uncertain", "occluders", "tracked")
+        for index in row.get(key, ())
     }
     for index, detection in enumerate(detections):
         bounds = (canvas.shape[1] - 1, canvas.shape[0] - 1) * 2
         x1, y1, x2, y2 = np.rint(
-            np.clip(np.array(detection["bbox"]) * scale, 0, bounds)
+            np.clip(np.array(detection.bbox) * scale, 0, bounds)
         ).astype(int)
         color = detection_color if index in relevant else (139, 130, 106)
         cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 1, cv2.LINE_AA)
         if index in relevant:
-            caption(f'#{index + 1} {detection["category"]}', x1, y1 - 4, color)
+            caption(f"#{index + 1} {detection.category}", x1, y1 - 4, color)
 
     for slot_id, points in outlines.items():
         row = rows[slot_id]
@@ -410,14 +411,12 @@ def demonstrate_video(
                     check_sample()
                 reason = None
                 try:
-                    if profile:
-                        probabilities, detections = models.predict(
-                            frame, projections, timings=timings
-                        )
-                    else:
-                        probabilities, detections = models.predict(frame, projections)
+                    inference = predict_frame(
+                        models, frame, projections, timings=timings if profile else None
+                    )
+                    detections = inference.detections
                     rows = assess_demonstration(
-                        projections, width, height, probabilities, detections
+                        projections, width, height, inference.probabilities, detections
                     )
                     before_continuity = perf_counter() if profile else None
                     tracked = continuity.observe(
@@ -445,7 +444,7 @@ def demonstrate_video(
                     reason = "inference_error"
                     failures += 1
                     consecutive_failures += 1
-                    detections = []
+                    detections = ()
                     rows = {
                         slot: dict(
                             raw="unknown",
@@ -524,7 +523,7 @@ def demonstrate_video(
                     reason=reason,
                     sequence=frame.sequence,
                     decoded_bgr_sha256=image_hash,
-                    detections=detections,
+                    detections=[detection.to_record() for detection in detections],
                     timing_seconds=timings,
                 )
                 if profile:

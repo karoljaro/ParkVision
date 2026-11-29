@@ -1,5 +1,7 @@
 # Jednorazowy setup i zapisana geometria parkingu
 
+> Archiwum etapu rozwoju geometrii. Aktualne polecenia i instalacja są w [dokumentacji silnika](../README.md).
+
 Stan sprawdzony 2026-11-01, początkowy HEAD
 `a106b9ce8a4f0f4381243cdf83933c243e3f648e`, gałąź `main`, czyste drzewo
 robocze i indeks. Repo zawiera `apps/engine` oraz niezależne eksperymenty

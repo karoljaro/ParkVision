@@ -5,9 +5,11 @@ is consulted. A confirmed estimate only means repeated occupancy evidence.
 """
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
-from math import isfinite
+from datetime import datetime, timedelta
+from math import ceil, isfinite
 from typing import Literal
+
+from .identifiers import domain_id
 
 Occupancy = Literal["occupied", "free", "unknown"]
 Status = Literal["confirmed", "held", "unknown", "stale"]
@@ -35,8 +37,9 @@ class StreamKey:
     session_id: str
 
     def __post_init__(self) -> None:
-        for name in ("parking_id", "camera_id", "slot_id", "session_id"):
-            _text(getattr(self, name), name)
+        for name in ("parking_id", "camera_id", "slot_id"):
+            domain_id(getattr(self, name), name)
+        _text(self.session_id, "session_id")
         if (
             type(self.configuration_revision) is not int
             or self.configuration_revision < 1
@@ -229,6 +232,37 @@ def disconnect(state: TemporalState, at: datetime) -> TemporalState:
     return _unknown(state, at, "camera_disconnected")
 
 
+def _expiry_windows(state: TemporalState, policy: TemporalPolicy):
+    if state.last_capture_at is not None:
+        yield state.last_capture_at, policy.max_gap_seconds, "observation_gap"
+    if state.estimated_state != "unknown":
+        yield (
+            state.supporting_evidence.captured_at,
+            policy.max_observation_age_seconds,
+            "evidence_expired",
+        )
+        if state.hold_since is not None:
+            yield state.hold_since, policy.unknown_hold_seconds, "hold_expired"
+    elif state.candidate is not None and state.last_evidence is not None:
+        yield (
+            state.last_evidence.captured_at,
+            policy.max_observation_age_seconds,
+            "evidence_expired",
+        )
+
+
+def estimate_valid_until(
+    state: TemporalState, policy: TemporalPolicy
+) -> datetime | None:
+    """Exclusive deadline for a current estimate if no further evidence arrives."""
+    if state.status not in ("confirmed", "held"):
+        return None
+    return min(
+        basis + timedelta(microseconds=ceil(seconds * 1_000_000))
+        for basis, seconds, _ in _expiry_windows(state, policy)
+    )
+
+
 def _expire(
     state: TemporalState, at: datetime, policy: TemporalPolicy
 ) -> TemporalState:
@@ -239,27 +273,16 @@ def _expire(
     """
     _clock(state, at)
     state = replace(state, updated_at=at)
-    if (
-        state.last_capture_at is not None
-        and (at - state.last_capture_at).total_seconds() >= policy.max_gap_seconds
-    ):
-        return _unknown(state, at, "observation_gap", stale=True)
-    if state.estimated_state != "unknown":
-        support = state.supporting_evidence
-        if (at - support.captured_at).total_seconds() >= (
-            policy.max_observation_age_seconds
-        ):
-            return _unknown(state, at, "evidence_expired", stale=True)
-        if (
-            state.hold_since is not None
-            and (at - state.hold_since).total_seconds() >= policy.unknown_hold_seconds
-        ):
-            return _unknown(state, at, "hold_expired", clear_candidate=False)
-    elif state.candidate is not None and state.last_evidence is not None:
-        if (at - state.last_evidence.captured_at).total_seconds() >= (
-            policy.max_observation_age_seconds
-        ):
-            return _unknown(state, at, "evidence_expired", stale=True)
+    for basis, seconds, reason in _expiry_windows(state, policy):
+        if (at - basis).total_seconds() >= seconds:
+            hold_expired = reason == "hold_expired"
+            return _unknown(
+                state,
+                at,
+                reason,
+                stale=not hold_expired,
+                clear_candidate=not hold_expired,
+            )
     return state
 
 

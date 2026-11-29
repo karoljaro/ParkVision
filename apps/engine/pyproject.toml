@@ -8,6 +8,17 @@ dependencies = [
     "opencv-python-headless>=5.0.0.93"
 ]
 
+[project.optional-dependencies]
+occupancy = [
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+]
+
+[project.scripts]
+parkvision-occupancy-demo = "parkvision.occupancy.demo:main"
+parkvision-occupancy-live = "parkvision.occupancy.live:cli"
+parkvision-occupancy-observe = "parkvision.occupancy.observe:main"
+
 [dependency-groups]
 dev = [
     "black",

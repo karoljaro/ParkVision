@@ -1,9 +1,12 @@
 """Associate detected vehicles with saved image-space parking projections."""
 
+from collections.abc import Mapping
 from math import isfinite
 
 import cv2
 import numpy as np
+
+from ..occupancy.inference import VehicleDetection
 
 BASELINE_ID = "occupancy-offline-baseline-v1"
 DEMONSTRATION_RULE = "lower-box-support-v2"
@@ -70,19 +73,10 @@ def _vehicle_evidence(projections, width, height, detections, *, demonstration=F
     if demonstration:
         areas = {slot_id: cv2.contourArea(poly) for slot_id, poly in polygons.items()}
     for detection_id, detection in enumerate(detections):
-        score = detection["score"]
-        box = detection["bbox"]
-        if (
-            type(score) not in (int, float)
-            or not isfinite(score)
-            or not 0 <= score <= 1
-            or len(box) != 4
-            or any(type(v) not in (int, float) or not isfinite(v) for v in box)
-            or box[2] <= box[0]
-            or box[3] <= box[1]
-        ):
-            raise ValueError("Invalid detector output")
-        if score < 0.60 or detection["category"] not in VEHICLE_TYPES:
+        if not isinstance(detection, VehicleDetection):
+            detection = VehicleDetection.from_record(detection)
+        score, box = detection.score, detection.bbox
+        if score < 0.60 or detection.category not in VEHICLE_TYPES:
             continue
         box_area = (box[2] - box[0]) * (box[3] - box[1])
         overlap = {
@@ -145,7 +139,7 @@ def _vehicle_evidence(projections, width, height, detections, *, demonstration=F
                 # to the smaller region so a distant slot can veto a large bbox.
                 uncertain[slot].append(detection_id)
             if (
-                detection["category"] in {"bus", "truck"}
+                detection.category in {"bus", "truck"}
                 and box_area > 1.5 * roi_area
                 and overlap[slot] >= 0.30 * roi_area
             ):
@@ -158,8 +152,14 @@ def assess_demonstration(projections, width, height, probabilities, detections):
         projections, width, height, detections, demonstration=True
     )
     results = {}
-    for projection, probability in zip(projections, probabilities, strict=True):
+    if not isinstance(probabilities, Mapping):
+        probabilities = {
+            p.parking_slot_id: score
+            for p, score in zip(projections, probabilities, strict=True)
+        }
+    for projection in projections:
         slot_id = projection.parking_slot_id
+        probability = probabilities[slot_id]
         assigned = assignments[slot_id]
         state, reason = classify(probability, assigned)
         if occluders[slot_id]:

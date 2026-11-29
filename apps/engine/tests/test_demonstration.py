@@ -326,7 +326,9 @@ def test_assigned_occupied_withdraws_free_without_confirming_one_frame(
         assert rows[5]["estimate"] == "unknown" and rows[6]["estimate"] == "free"
 
 
-def test_demo_preserves_previous_owner_when_contact_proxy_disagrees(tmp_path):
+def test_demo_preserves_previous_owner_when_contact_proxy_disagrees(
+    tmp_path, monkeypatch
+):
     inputs = _make_inputs(tmp_path, frames=7)
     annotation = json.loads(inputs["annotation"].read_text())
     annotation["shapes"][0]["points"] = [[10, 10], [40, 10], [40, 32], [10, 32]]
@@ -345,7 +347,16 @@ def test_demo_preserves_previous_owner_when_contact_proxy_disagrees(tmp_path):
                 )
             ]
 
+    rendered_captions = []
+    put_text = cv2.putText
+
+    def capture_caption(image, title, *args):
+        rendered_captions.append(title)
+        return put_text(image, title, *args)
+
+    monkeypatch.setattr(cv2, "putText", capture_caption)
     result = demonstrate_video(**inputs, model_loader=ReversingVehicle)
+    assert "#1 truck" in rendered_captions
     frames = _journal(inputs["directory"], result["run_id"])[1:-1]
     rows = [frame["slots"][0] for frame in frames]
     assert rows[3]["estimate"] == "occupied"

@@ -83,12 +83,6 @@ def utc(value):
     return value.isoformat(timespec="microseconds") if value is not None else None
 
 
-def identifier(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[\w.:-]{1,160}", value):
-        raise StateError("invalid_snapshot")
-    return value
-
-
 def reason(value):
     # Error messages and payload details can contain paths, credentials or URLs.
     if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,79}", value):
@@ -149,19 +143,23 @@ def snapshot(doc):
 
 
 def _snapshot(doc):
-    run = identifier(doc["run_id"])
-    session = doc["session_id"]
-    if not isinstance(session, str) or len(session) > 240:
-        raise StateError("invalid_snapshot")
-    prefix, run_part, generation = (
-        session.rsplit("/", 2) if session.count("/") >= 2 else ("", "", "")
-    )
-    if (
-        not all(re.fullmatch(r"[\w .:-]{1,120}", part) for part in prefix.split("/"))
-        or run_part != run
-        or not re.fullmatch(r"\d{1,12}", generation)
-    ):
-        raise StateError("invalid_snapshot")
+    # The shared module is pure Python. Static routes and empty state still
+    # work in an operator-only checkout without the engine installed.
+    try:
+        from parkvision.domain.identifiers import domain_id, read_session_id
+    except ModuleNotFoundError as error:
+        if error.name != "parkvision":
+            raise
+        raise StateError("occupancy_engine_unavailable", 503) from error
+    try:
+        run, session = doc["run_id"], doc["session_id"]
+        requested = read_session_id(session, run)
+        if doc.get("requested_session_id", requested) != requested:
+            raise ValueError("Requested and effective session IDs disagree")
+        parking_id = domain_id(doc["parking_id"], "parking ID")
+        camera_id = domain_id(doc["camera_id"], "camera ID")
+    except ValueError as error:
+        raise StateError("invalid_snapshot") from error
 
     config, source, view, model = (
         doc[key] for key in ("configuration", "source", "camera_integrity", "model")
@@ -190,7 +188,10 @@ def _snapshot(doc):
     ids = set()
     slots = []
     for row in doc["slots"]:
-        slot_id = identifier(row["slot_id"])
+        try:
+            slot_id = domain_id(row["slot_id"], "slot ID")
+        except ValueError as error:
+            raise StateError("invalid_snapshot") from error
         if slot_id in ids:
             raise StateError("invalid_snapshot")
         ids.add(slot_id)
@@ -199,6 +200,12 @@ def _snapshot(doc):
         available = flag(row["confirmed_available"])
         diagnostic = flag(row["diagnostic_only"])
         expiry = stamp(row["confirmed_evidence_expires_at"], nullable=True)
+        estimate_until = stamp(row.get("estimate_valid_until"), nullable=True)
+        if "estimate_valid_until" in row and (
+            (temporal in ("confirmed", "held")) != (estimate_until is not None)
+            or (temporal == "confirmed" and estimate_until != expiry)
+        ):
+            raise StateError("invalid_snapshot")
         if (
             (temporal in ("confirmed", "held")) != (estimated != "unknown")
             or (temporal == "confirmed" and (expiry is None or captured is None))
@@ -221,6 +228,7 @@ def _snapshot(doc):
                         row["last_evidence_age_seconds"]
                     ),
                     "confirmed_evidence_expires_at": utc(expiry),
+                    "estimate_valid_until": utc(estimate_until),
                     "confirmed_available": available,
                 }
             )
@@ -233,8 +241,8 @@ def _snapshot(doc):
     ):
         raise StateError("invalid_snapshot")
     return {
-        "parking_id": identifier(doc["parking_id"]),
-        "camera_id": identifier(doc["camera_id"]),
+        "parking_id": parking_id,
+        "camera_id": camera_id,
         "run_id": run,
         "session_id": session,
         "configuration": {
@@ -293,11 +301,14 @@ def current_status(data, now):
         category = temporal
         effective_until = None
         if temporal in ("confirmed", "held"):
-            deadline = stamp(row["confirmed_evidence_expires_at"], nullable=True)
+            deadline = stamp(
+                row.get("estimate_valid_until") or row["confirmed_evidence_expires_at"],
+                nullable=True,
+            )
             if (
                 publication_expired
                 or view_expired
-                or (temporal == "confirmed" and as_of >= deadline)
+                or (deadline is not None and as_of >= deadline)
             ):
                 category = "stale"
             elif view["status"] != "verified" or source["health"] in TERMINAL:
@@ -312,7 +323,10 @@ def current_status(data, now):
                     if live:
                         effective_until = min(publication_until, view_until, deadline)
             elif live:
-                effective_until = min(publication_until, view_until)
+                if deadline is None:
+                    category = "unknown"
+                else:
+                    effective_until = min(publication_until, view_until, deadline)
         counts[category] += 1
         slots.append(
             {

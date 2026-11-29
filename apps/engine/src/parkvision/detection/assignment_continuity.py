@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 import cv2
 
+from ..occupancy.inference import VehicleDetection
 from .occupancy_rules import VEHICLE_TYPES, intersection_area, projection_polygons
 
 _MIN_IOU = 0.30
@@ -56,10 +57,17 @@ class AssignmentContinuity:
 
     def observe(self, rows, detections, pts, occupied_slots):
         """Return current detection indices supporting each departing owner."""
+        # Historical callers can still pass detection records from saved runs.
+        detections = tuple(
+            detection
+            if isinstance(detection, VehicleDetection)
+            else VehicleDetection.from_record(detection)
+            for detection in detections
+        )
         candidates = [
             (index, det)
             for index, det in enumerate(detections)
-            if det["category"] in VEHICLE_TYPES and det["score"] >= 0.60
+            if det.category in VEHICLE_TYPES and det.score >= 0.60
         ]
         assignments = {
             index: slot for slot, row in rows.items() for index in row["assigned"]
@@ -75,9 +83,9 @@ class AssignmentContinuity:
                 continue
             ranked = []
             for index, det in candidates:
-                if not _compatible_category(owner.category, det["category"]):
+                if not _compatible_category(owner.category, det.category):
                     continue
-                overlap = _iou(owner.box, det["bbox"])
+                overlap = _iou(owner.box, det.bbox)
                 if overlap >= _MIN_IOU:
                     ranked.append((overlap, index))
                     by_detection.setdefault(index, []).append((overlap, slot))
@@ -88,16 +96,16 @@ class AssignmentContinuity:
             ranked.sort(
                 key=lambda match: (
                     -match[0],
-                    -detections[match[1]]["score"],
-                    tuple(detections[match[1]]["bbox"]),
-                    detections[match[1]]["category"],
+                    -detections[match[1]].score,
+                    tuple(detections[match[1]].bbox),
+                    detections[match[1]].category,
                 )
             )
             best, index = ranked[0]
-            box = detections[index]["bbox"]
+            box = detections[index].bbox
             if any(
                 best - overlap <= _AMBIGUITY_MARGIN
-                and _iou(box, detections[other]["bbox"]) < _ALIAS_IOU
+                and _iou(box, detections[other].bbox) < _ALIAS_IOU
                 for overlap, other in ranked[1:]
             ):
                 continue
@@ -114,10 +122,10 @@ class AssignmentContinuity:
             if assignments.get(index, slot) != slot:
                 continue
             # An unassigned copy must not bypass another slot's current assignment.
-            box = detections[index]["bbox"]
+            box = detections[index].bbox
             if any(
                 other_slot != slot
-                and _iou(box, detections[other]["bbox"]) >= _ALIAS_IOU
+                and _iou(box, detections[other].bbox) >= _ALIAS_IOU
                 for other, other_slot in assignments.items()
             ):
                 continue
@@ -126,10 +134,10 @@ class AssignmentContinuity:
         refreshed = {}
         vetoes = {}
         for slot, index in unambiguous.items():
-            box = tuple(detections[index]["bbox"])
+            box = tuple(detections[index].bbox)
             if any(
                 other_slot != slot
-                and _iou(box, detections[other]["bbox"]) >= _ALIAS_IOU
+                and _iou(box, detections[other].bbox) >= _ALIAS_IOU
                 for other_slot, other in unambiguous.items()
             ):
                 continue
@@ -145,6 +153,6 @@ class AssignmentContinuity:
             if row["raw"] == "occupied" and len(row["assigned"]) == 1:
                 index = row["assigned"][0]
                 det = detections[index]
-                refreshed[slot] = _Owner(tuple(det["bbox"]), det["category"], pts, pts)
+                refreshed[slot] = _Owner(tuple(det.bbox), det.category, pts, pts)
         self._owners = refreshed
         return vetoes

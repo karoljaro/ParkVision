@@ -175,8 +175,10 @@ ciszę/stale i rozłączenie. To demonstracja kontraktu, a nie pomiar FP/FN.
 
 ## Testy i następny eksperyment
 
+Pełną macierz testów i wymagane środowiska opisuje [instrukcja silnika](../README.md#testy-w-checkoutcie).
+
 ```bash
-apps/engine/.venv/bin/python -m pytest -q apps/engine/tests research/occupancy
+python -m pytest -q apps/engine/tests/domain/test_temporal_occupancy.py research/occupancy/test_replay.py
 apps/engine/.venv/bin/python -m flake8 --jobs 1 --config apps/engine/.flake8 \
   apps/engine/src/parkvision/domain/temporal_occupancy.py \
   apps/engine/tests/domain/test_temporal_occupancy.py research/occupancy

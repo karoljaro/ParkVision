@@ -118,6 +118,7 @@ def _slot(row):
         "assigned": _detection_ids(row["assigned"]),
         "competing": _detection_ids(row["competing"]),
         "uncertain": _detection_ids(row.get("uncertain", [])),
+        "tracked": _detection_ids(row.get("tracked", [])),
         "occluders": _detection_ids(row["occluders"]),
     }
 

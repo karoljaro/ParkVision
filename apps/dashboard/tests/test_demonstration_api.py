@@ -359,3 +359,20 @@ def test_demo_csp_uses_resolved_route_with_or_without_query(tmp_path):
             client.close()
             server.shutdown()
             thread.join()
+
+
+def test_tracked_detection_remains_visible_in_snapshot_projection(tmp_path):
+    path = tmp_path / "demonstration.json"
+    doc = example()
+    doc["slots"][0].update(
+        raw="unknown",
+        reason="tracked_vehicle_leaving_slot",
+        estimate="occupied",
+        temporal="held",
+        tracked=[0],
+    )
+    path.write_text(json.dumps(doc))
+    row = read_demonstration(path, lambda: NOW)["slots"][0]
+    assert row["tracked"] == [0]
+    assert row["reason"] == "tracked_vehicle_leaving_slot"
+    assert row["estimate"] == "occupied" and row["temporal"] == "held"

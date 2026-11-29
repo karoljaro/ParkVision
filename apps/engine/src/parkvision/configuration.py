@@ -16,6 +16,7 @@ from .domain.geometry.polygon import Polygon
 from .domain.parking import Parking
 from .domain.parking_slot import ParkingSlot
 from .domain.slot_projection import SlotProjection
+from .domain.identifiers import domain_id
 from .domain.types import CameraId, ParkingId, ParkingSlotId
 
 SCHEMA_VERSION = 1
@@ -53,11 +54,11 @@ class ParkingConfiguration:
             _string(self.approved_by, "approved_by")
             if self.approved_at.utcoffset() is None:
                 raise ValueError("approved_at must include a timezone")
-        _string(self.parking.id, "parking.id")
+        domain_id(self.parking.id, "parking.id")
         _string(self.parking.name, "parking.name")
         camera_ids: set[CameraId] = set()
         for camera in self.cameras:
-            _string(camera.id, "camera.id")
+            domain_id(camera.id, "camera.id")
             _string(camera.name, "camera.name")
             if camera.id in camera_ids:
                 raise ValueError(f"Duplicate camera ID: {camera.id}")
@@ -73,7 +74,7 @@ class ParkingConfiguration:
             _integer(size[1], "image_height", minimum=2)
         slot_ids: set[ParkingSlotId] = set()
         for slot in self.slots:
-            _string(slot.id, "slot.id")
+            domain_id(slot.id, "slot.id")
             if slot.label is not None:
                 _string(slot.label, "slot.label")
             if slot.id in slot_ids:
