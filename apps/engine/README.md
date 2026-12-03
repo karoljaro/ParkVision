@@ -2,6 +2,8 @@
 
 Silnik przetwarza obraz i nagrania na podstawie zapisanej geometrii kamery. Biblioteka podstawowa obejmuje konfigurację, geometrię, Camera Integrity, reguły i logikę temporalną. Rozszerzenie `occupancy` dodaje zależności potrzebne obu modelom ROI i detektorowi pojazdów.
 
+Wersja 0.2 dodaje [wersjonowaną mapę przestrzenną, diagnostykę homografii, eksperymentalny routing i fundament wielu kamer](docs/spatial-mapping.md). Statyczne poligony i maski ROI4 są przygotowywane ponownie przy zmianie tożsamości geometrii. Istniejące kontrakty Occupancy i konfiguracji v1 pozostają zgodne.
+
 ## Instalacja
 
 Obsługiwane środowisko tej wersji to Linux z Pythonem 3.14.8 lub nowszym oraz wheelami NumPy i OpenCV odpowiednimi dla interpretera. Do Occupancy potrzebna jest para PyTorch 2.14.1 i TorchVision 0.29.1 w tej samej odmianie CPU lub CUDA. Walidacja wydania używała Pythona 3.15.2 i wariantu `+cu126` na hoście z RTX 4070.
@@ -17,7 +19,7 @@ W osobnym środowisku zainstaluj podstawę i sprawdź, czy polecenia są dostęp
 ```bash
 python -m venv pv-engine
 source pv-engine/bin/activate
-python -m pip install /ścieżka/do/parkvision_engine-0.1.0-py3-none-any.whl
+python -m pip install /ścieżka/do/parkvision_engine-0.2.2-py3-none-any.whl
 python -m parkvision.geometry_setup --help
 parkvision-occupancy-live --help
 ```
@@ -28,7 +30,7 @@ Do uruchomienia modeli zainstaluj rozszerzenie. Jeśli wybierasz konkretną odmi
 # Opcjonalnie wybierz źródło zgodnych wheel PyTorch i TorchVision.
 python -m pip install --no-index --find-links "$TORCH_WHEELHOUSE" \
   'torch==2.14.1' 'torchvision==0.29.1'
-python -m pip install '/ścieżka/do/parkvision_engine-0.1.0-py3-none-any.whl[occupancy]'
+python -m pip install '/ścieżka/do/parkvision_engine-0.2.2-py3-none-any.whl[occupancy]'
 python -m pip check
 ```
 
@@ -85,3 +87,7 @@ node --test apps/dashboard/tests/*.test.mjs
 ```
 
 Testy parytetu CPU/CUDA używają lokalnych manifestów `assets-rcnn.json` i `assets-convnext.json`. Ustaw `PARKVISION_CUDA_PARITY_ASSETS_DIR` na ich katalog i uruchom zestaw z widoczną kartą. Testy rzeczywistych modeli i lokalnego HTTP zgłaszają pominięcia, jeśli brakuje zasobów, CUDA lub dostępu do loopback. Dodatkowe narzędzia badawcze mają własne środowiska i instrukcje w `research/`.
+
+Poprawka 0.2.1 usuwa ustalenia F01–F05 niezależnego review. API `AvailabilityRegistry.observe` wymaga teraz `bundle_sequence` nadanego przed rozpoczęciem pracy, także dla pustych paczek wycofujących wkład. Szczegóły migracji opisuje instrukcja spatial mapping. Kontrakty konfiguracji, SpatialMap JSON i publikacji Occupancy v1 pozostają bez zmian.
+
+Poprawka 0.2.2 domyka F01-R1: odnowienie wygasłego widoku nie przywraca dostępności bez nowej obserwacji Occupancy, również bez pośredniego odczytu snapshotu.
