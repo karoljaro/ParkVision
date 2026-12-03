@@ -83,7 +83,15 @@ def _errors(matrix, source, target):
     return np.linalg.norm(source @ matrix[:, :2].T + matrix[:, 2] - target, axis=1)
 
 
-def _patch_score(reference, image, source, target, size=15):
+def _scoring_patch(patch):
+    patch = patch.astype(float)
+    if patch.std() < 3:
+        return None
+    patch -= patch.mean()
+    return patch, np.linalg.norm(patch)
+
+
+def _patch_score(reference, image, source, target, size=15, *, reference_patch=None):
     height, width = reference.shape
     margin = size // 2 + 1
     if not all(
@@ -91,19 +99,20 @@ def _patch_score(reference, image, source, target, size=15):
         for p in (source, target)
     ):
         return -1.0
-    first = cv2.getRectSubPix(
-        reference, (size, size), tuple(float(v) for v in target)
-    ).astype(float)
-    second = cv2.getRectSubPix(
-        image, (size, size), tuple(float(v) for v in source)
-    ).astype(float)
-    if min(first.std(), second.std()) < 3:
+    if reference_patch is None:
+        reference_patch = _scoring_patch(
+            cv2.getRectSubPix(reference, (size, size), tuple(float(v) for v in target))
+        )
+    if reference_patch is None:
         return -1.0
-    first -= first.mean()
-    second -= second.mean()
-    return float(
-        np.sum(first * second) / (np.linalg.norm(first) * np.linalg.norm(second))
+    prepared_source = _scoring_patch(
+        cv2.getRectSubPix(image, (size, size), tuple(float(v) for v in source))
     )
+    if prepared_source is None:
+        return -1.0
+    first, first_norm = reference_patch
+    second, second_norm = prepared_source
+    return float(np.sum(first * second) / (first_norm * second_norm))
 
 
 def _evaluate(
@@ -516,8 +525,17 @@ def _match_normalized_patch(reference, image, point, seed, limit, radius, grid):
 
     integer_position = center + np.array([x - radius, y - radius])
     position = integer_position + offset
-    score = _patch_score(reference, image, position, point, size)
-    integer_score = _patch_score(reference, image, integer_position, point, size)
+    # All three score checks use this exact reference patch. Reuse its original
+    # float64 centering/norm locally, without caching pixels across frames.
+    reference_patch = _scoring_patch(template)
+    if reference_patch is None:
+        return None
+    score = _patch_score(
+        reference, image, position, point, size, reference_patch=reference_patch
+    )
+    integer_score = _patch_score(
+        reference, image, integer_position, point, size, reference_patch=reference_patch
+    )
     if integer_score > score:
         position, score = integer_position, integer_score
     if np.linalg.norm(position - seed) > limit or score < 0.85:
@@ -526,7 +544,12 @@ def _match_normalized_patch(reference, image, point, seed, limit, radius, grid):
     refined = _fit_subpixel_patch(reference, image, point, position, size)
     if refined is None or np.linalg.norm(refined - seed) > limit:
         return None
-    if _patch_score(reference, image, refined, point, size) < 0.85:
+    if (
+        _patch_score(
+            reference, image, refined, point, size, reference_patch=reference_patch
+        )
+        < 0.85
+    ):
         return None
     return refined
 

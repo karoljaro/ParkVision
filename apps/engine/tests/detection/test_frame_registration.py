@@ -588,3 +588,28 @@ def test_accepted_lighting_frame_with_no_new_geometry_preserves_reference_drafts
     assert tuple(
         c.proposal.polygon for c in result.geometry.candidates if c.proposal
     ) == tuple(c.proposal.polygon for c in baseline.candidates if c.proposal)
+
+
+def test_prepared_reference_score_keeps_source_contrast_and_border_veto():
+    from parkvision.detection.frame_registration import _patch_score, _scoring_patch
+
+    reference = (
+        np.random.default_rng(20261203).uniform(20, 200, (80, 100)).astype(np.float32)
+    )
+    center = (50.0, 40.0)
+    prepared = _scoring_patch(cv2.getRectSubPix(reference, (21, 21), center))
+    assert (
+        _patch_score(reference, reference, center, center, 21, reference_patch=prepared)
+        == pytest.approx(1.0, abs=1e-14)
+    )
+    blank = np.full_like(reference, 100)
+    assert (
+        _patch_score(reference, blank, center, center, 21, reference_patch=prepared)
+        == -1.0
+    )
+    assert (
+        _patch_score(
+            reference, reference, (1.0, 1.0), center, 21, reference_patch=prepared
+        )
+        == -1.0
+    )
