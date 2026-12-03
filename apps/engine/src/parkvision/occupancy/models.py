@@ -12,7 +12,14 @@ import numpy as np
 
 from .assets import file_hash
 from .inference import InferenceResult, VehicleDetection
-from .roi4 import ARCHITECTURE, RECIPE, build_model, encode_slot, tensor_input
+from .geometry import CameraGeometry
+from .roi4 import (
+    ARCHITECTURE,
+    RECIPE,
+    build_model,
+    cached_slot_encoding,
+    tensor_batch,
+)
 
 SLOT_SHA256 = "96901e9003a3710bba964e8cea7dc2cfa90d2c099ff102c98b3f02240748ce52"
 DETECTOR_SHA256 = "dd69338a24b8d7381807e247652bdc356325bcbaf1cd3e092e00e0a1a58706bf"
@@ -243,6 +250,8 @@ class BaselineModels:
     def _infer(self, frame, projections, timings):
         """Optionally time synchronized phases without changing model precision."""
         torch = self.torch
+        if isinstance(projections, CameraGeometry):
+            projections.validate_frame(frame)
         if timings is not None:
             started = self._profile_time()
         # Frame is BGR; all backends receive RGB from the same decoded pixels.
@@ -348,6 +357,7 @@ class ConvNeXtModels(BaselineModels):
     def slot_probabilities(self, rgb, tensor, projections):
         torch = self.torch
         height, width = rgb.shape[:2]
+        identity = getattr(projections, "identity", tuple(projections))
         probabilities = []
         with torch.inference_mode():
             for start in range(0, len(projections), 32):
@@ -356,9 +366,17 @@ class ConvNeXtModels(BaselineModels):
                     polygon = np.float32(
                         [(v.x, v.y) for v in projection.polygon.vertices]
                     ) * np.float32((width - 1, height - 1))
-                    array, _ = encode_slot(rgb, polygon.tolist())
-                    inputs.append(tensor_input(array))
-                batch = torch.stack(inputs).to(self.device)
+                    plan = cached_slot_encoding(
+                        identity,
+                        (height, width),
+                        tuple(map(tuple, polygon.tolist())),
+                        RECIPE["size"],
+                        RECIPE["context"],
+                        RECIPE["format"],
+                    )
+                    array = plan.encode(rgb)
+                    inputs.append(array)
+                batch = tensor_batch(inputs).to(self.device)
                 probabilities.extend(self.slot(batch).softmax(1)[:, 1].tolist())
         return probabilities
 

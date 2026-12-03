@@ -1,6 +1,7 @@
 """Observe saved parking ROIs with an explicitly selected local occupancy model."""
 
 import argparse
+from collections.abc import Sequence
 import json
 import math
 import os
@@ -96,7 +97,7 @@ class ObservationSetup:
     configuration: ParkingConfiguration
     configuration_sha256: str
     camera_id: str
-    projections: tuple[SlotProjection, ...]
+    projections: Sequence[SlotProjection]
 
     @classmethod
     def read(cls, path, camera_id):
@@ -106,9 +107,10 @@ class ObservationSetup:
             raise ValueError("Configuration changed during reading")
         if camera_id not in configuration.camera_image_sizes:
             raise ValueError(f"Unknown camera in configuration: {camera_id}")
-        width, height = configuration.camera_image_sizes[camera_id]
-        projections = configuration.projections_for_camera(
-            camera_id, image_width=width, image_height=height
+        from parkvision.occupancy.geometry import CameraGeometry
+
+        projections = CameraGeometry.from_configuration(
+            configuration, camera_id, sha256(config_bytes).hexdigest()
         )
         if not projections:
             raise ValueError("No configured slot projections for this camera")

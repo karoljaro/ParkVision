@@ -1,5 +1,8 @@
 """Shared ConvNeXt ROI4 recipe, transforms and model construction."""
 
+from dataclasses import dataclass, field
+from functools import lru_cache
+
 import cv2
 import numpy as np
 
@@ -17,7 +20,34 @@ def encode_slot(
     Input image is RGB. The mask marks the ground footprint; the surrounding
     context remains visible (including the elevated body of a parked vehicle).
     """
-    height, width = image.shape[:2]
+    plan = prepare_slot(image.shape[:2], points, size=size, context=context)
+    return plan.encode(image), list(plan.crop)
+
+
+@dataclass(frozen=True, slots=True)
+class SlotEncoding:
+    image_shape: tuple[int, int]
+    crop: tuple[int, int, int, int]
+    resized: tuple[int, int]
+    offset: tuple[int, int]
+    template: np.ndarray = field(repr=False, compare=False)
+
+    def encode(self, image):
+        if image.shape[:2] != self.image_shape:
+            raise ValueError("ROI plan image dimensions differ")
+        left, top, right, bottom = self.crop
+        w, h = self.resized
+        x, y = self.offset
+        encoded = self.template.copy()
+        encoded[y : y + h, x : x + w, :3] = cv2.resize(
+            image[top:bottom, left:right], (w, h), interpolation=cv2.INTER_AREA
+        )
+        return encoded
+
+
+def prepare_slot(image_shape, points, size=RECIPE["size"], context=RECIPE["context"]):
+    """Prepare crop and mask once; RGB resampling keeps the frozen v1 recipe."""
+    height, width = image_shape
     xy = np.asarray(points, dtype=np.float32)
     left, top = np.floor(xy.min(axis=0)).astype(int)
     right, bottom = np.ceil(xy.max(axis=0)).astype(int) + 1
@@ -26,19 +56,31 @@ def encode_slot(
     right, bottom = min(width, right + margin), min(height, bottom + margin)
     if right <= left or bottom <= top:
         raise ValueError("Empty crop")
-    rgb = image[top:bottom, left:right]
-    mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
+    mask = np.zeros((bottom - top, right - left), dtype=np.uint8)
     cv2.fillPoly(mask, [np.rint(xy - [left, top]).astype(np.int32)], 255)
-    scale = size / max(rgb.shape[:2])
-    w, h = max(1, round(rgb.shape[1] * scale)), max(1, round(rgb.shape[0] * scale))
-    rgb = cv2.resize(rgb, (w, h), interpolation=cv2.INTER_AREA)
+    scale = size / max(mask.shape)
+    w, h = max(1, round(mask.shape[1] * scale)), max(1, round(mask.shape[0] * scale))
     mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
     encoded = np.zeros((size, size, 4), dtype=np.uint8)
     encoded[:, :, :3] = [124, 116, 104]  # approximate ImageNet mean padding
     x, y = (size - w) // 2, (size - h) // 2
-    encoded[y : y + h, x : x + w, :3] = rgb
     encoded[y : y + h, x : x + w, 3] = mask
-    return encoded, [int(v) for v in (left, top, right, bottom)]
+    encoded.setflags(write=False)
+    return SlotEncoding(
+        (height, width),
+        tuple(int(v) for v in (left, top, right, bottom)),
+        (w, h),
+        (x, y),
+        encoded,
+    )
+
+
+@lru_cache(maxsize=128)
+def cached_slot_encoding(
+    identity, image_shape, points, size, context, recipe_format=RECIPE["format"]
+):
+    """Bounded CPU-only cache; identity includes camera/config/revision/geometry."""
+    return prepare_slot(image_shape, points, size=size, context=context)
 
 
 def build_model(pretrained=None, expected_sha256=None):
@@ -76,3 +118,19 @@ def tensor_input(array: np.ndarray, *, transform=None):
     std = torch.tensor((0.229, 0.224, 0.225))[:, None, None]
     tensor[:3] = (tensor[:3] - mean) / std
     return tensor
+
+
+def tensor_batch(arrays):
+    """Apply the same elementwise inference recipe in one CPU batch."""
+    import torch
+
+    size = RECIPE["size"]
+    if not arrays or any(
+        a.shape != (size, size, 4) or a.dtype != np.uint8 for a in arrays
+    ):
+        raise ValueError("Expected uint8 RGB+ROI arrays")
+    batch = torch.from_numpy(np.stack(arrays)).permute(0, 3, 1, 2).float() / 255
+    mean = torch.tensor((0.485, 0.456, 0.406))[None, :, None, None]
+    std = torch.tensor((0.229, 0.224, 0.225))[None, :, None, None]
+    batch[:, :3] = (batch[:, :3] - mean) / std
+    return batch.contiguous()

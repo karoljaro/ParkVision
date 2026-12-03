@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 
 from ..occupancy.inference import VehicleDetection
+from ..occupancy.geometry import CameraGeometry
 
 BASELINE_ID = "occupancy-offline-baseline-v1"
 DEMONSTRATION_RULE = "lower-box-support-v2"
@@ -54,6 +55,10 @@ def assign_vehicles(projections, width, height, detections):
 
 
 def projection_polygons(projections, width, height):
+    if isinstance(projections, CameraGeometry):
+        if projections.image_size != (width, height):
+            raise ValueError("Cached geometry dimensions differ")
+        return projections.pixels
     return {
         p.parking_slot_id: np.array(
             [(v.x, v.y) for v in p.polygon.vertices], dtype=np.float32
@@ -71,7 +76,11 @@ def _vehicle_evidence(projections, width, height, detections, *, demonstration=F
     uncertain = {slot_id: [] for slot_id in polygons}
     occluders = {slot_id: [] for slot_id in polygons}
     if demonstration:
-        areas = {slot_id: cv2.contourArea(poly) for slot_id, poly in polygons.items()}
+        areas = (
+            projections.areas
+            if isinstance(projections, CameraGeometry)
+            else {slot_id: cv2.contourArea(poly) for slot_id, poly in polygons.items()}
+        )
     for detection_id, detection in enumerate(detections):
         if not isinstance(detection, VehicleDetection):
             detection = VehicleDetection.from_record(detection)

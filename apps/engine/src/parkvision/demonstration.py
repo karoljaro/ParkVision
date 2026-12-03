@@ -34,6 +34,7 @@ from .domain.temporal_occupancy import (
 )
 from .labelme_configuration import load_labelme_configuration
 from .occupancy.inference import predict_frame
+from .occupancy.geometry import CameraGeometry
 
 # The clips' origin time is unknown. Temporal differences are computed from
 # decoded PTS and the only capture clock exported is PTS.
@@ -310,8 +311,8 @@ def demonstrate_video(
             (camera,) = configuration.cameras
             base["camera"] = display_text(camera.name)
             width, height = configuration.camera_image_sizes[camera.id]
-            projections = configuration.projections_for_camera(
-                camera.id, image_width=width, image_height=height
+            projections = CameraGeometry.from_configuration(
+                configuration, camera.id, annotation_sha256
             )
             labels = {
                 display_text(slot.id): display_text(slot.label or slot.id)
