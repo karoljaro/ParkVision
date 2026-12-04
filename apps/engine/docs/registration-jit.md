@@ -33,14 +33,23 @@ w `registration_acceleration`. Przygotowanie jest poza przepustowością warm ru
 
 Kernele `njit(cache=True, nogil=True, fastmath=False)` obejmują całe pętle
 próbkowania patchy, ich statystyk i NCC oraz uporządkowanego odseparowania cech
-FIT/CHECK. Niezależne patche używają `parallel` i `prange`; wybór odseparowanych
+FIT/CHECK. Od 0.3.2 obejmują też dokładne lokalne dopasowanie deskryptorów ORB:
+odległość Hamming, dwa najbliższe dopuszczalne deskryptory, test ilorazu 0,75
+i wzajemność w obu kierunkach. Promień nadal należy do punktu źródłowego także
+w wyszukiwaniu odwrotnym; remis i brak drugiego sąsiada zachowują odmowę.
+Nie powstaje gęsta macierz dopuszczalnych par ani jej transponowana kopia.
+Diagnostyczne dopasowanie globalne pozostaje w OpenCV.
+Niezależne patche używają `parallel` i `prange`; wybór odseparowanych
 cech pozostaje sekwencyjny. Mniejsze partie unikają narzutu zespołu wątków.
 Akumulacja ocen NCC i odległości zachowuje float64. Interpolacja źródłowych
 obrazów float32 zachowuje precyzję istniejącego etapu OpenCV, z dopuszczonym
 numerycznym błędem zaokrągleń; nie obniża precyzji danych float64.
 
 Wyszukiwanie korelacyjne OpenCV i rozwiązywanie SVD rafinacji pozostają wspólne
-z wariantem referencyjnym. Nie zastępujemy SVD równaniami normalnymi. Pełne
+z wariantem referencyjnym. Ocena pików korelacji odbywa się grupowo w NumPy,
+z tymi samymi mapami float32, kolejnością remisów, lokalnym veto, precyzją
+interpolacji i progiem niejednoznaczności. Partie nadal są ograniczone do 256
+cech. Nie zastępujemy SVD równaniami normalnymi. Pełne
 dopasowanie w obu kierunkach, niejednoznaczność pików, kontrola lokalnych
 przesunięć i niezależność dowodów pozostają w istniejącym pipeline.
 
