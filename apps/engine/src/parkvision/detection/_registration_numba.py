@@ -6,6 +6,54 @@ from numba import njit, prange
 
 
 @njit(cache=True, nogil=True, fastmath=False)
+def _popcount(value):
+    value -= (value >> np.uint64(1)) & np.uint64(0x5555555555555555)
+    value = (value & np.uint64(0x3333333333333333)) + (
+        (value >> np.uint64(2)) & np.uint64(0x3333333333333333)
+    )
+    value = (value + (value >> np.uint64(4))) & np.uint64(0x0F0F0F0F0F0F0F0F)
+    return int((value * np.uint64(0x0101010101010101)) >> np.uint64(56))
+
+
+@njit(cache=True, nogil=True, fastmath=False, parallel=True)
+def hamming_nearest(
+    source, target, source_descriptors, target_descriptors, radii, reverse
+):
+    """Exact masked two-neighbour ratio test, preserving OpenCV's query order.
+
+    Radius belongs to the source point in BOTH directions. Ties retain the
+    earlier descriptor; a missing second eligible neighbour is a refusal.
+    """
+    count = len(target) if reverse else len(source)
+    candidates = len(source) if reverse else len(target)
+    result = np.full(count, -1, np.int64)
+    for query in prange(count):
+        # prange's unsigned induction variable must not promote a mixed index
+        # to float64 when the forward/backward coordinate roles are selected.
+        query_index = np.int64(query)
+        best, second, index = 257, 257, -1
+        for candidate in range(candidates):
+            i = candidate if reverse else query_index
+            j = query_index if reverse else candidate
+            dx = source[i, 0] - target[j, 0]
+            dy = source[i, 1] - target[j, 1]
+            if dx * dx + dy * dy > radii[i]:
+                continue
+            distance = 0
+            for block in range(4):
+                distance += _popcount(
+                    source_descriptors[i, block] ^ target_descriptors[j, block]
+                )
+            if distance < best:
+                second, best, index = best, distance, candidate
+            elif distance < second:
+                second = distance
+        if second <= 256 and best < 0.75 * second:
+            result[query_index] = index
+    return result
+
+
+@njit(cache=True, nogil=True, fastmath=False)
 def distinct_indices(source, target, minimum):
     indices = np.empty(len(source), np.int64)
     count = 0

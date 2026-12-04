@@ -48,6 +48,10 @@ def registration_kernels():
         kernels.patches_parallel(image, points, 21)
         kernels.scores_parallel(image, image, points, points, 21)
         kernels.distinct_indices(points, points, 12.0)
+        descriptors = np.zeros((32, 4), np.uint64)
+        kernels.hamming_nearest(
+            points, points, descriptors, descriptors, np.ones(32), False
+        )
         if numba.threading_layer() == "workqueue":
             raise ValueError("Concurrent camera workers require a threadsafe layer")
         _description.update(
@@ -55,6 +59,7 @@ def registration_kernels():
             threads=numba.get_num_threads(),
             threading_layer=numba.threading_layer(),
             fastmath=False,
+            local_orb_matcher="exact_mutual_hamming",
             cache_dir=os.environ["NUMBA_CACHE_DIR"],
         )
         _kernels = kernels

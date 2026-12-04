@@ -346,7 +346,7 @@ def _control_registration(reference, image, controls):
     )
 
 
-def _orb_candidate_mask(source, target, width, height, ratio):
+def _orb_candidate_radii(source, width, height, ratio):
     # A bounded similarity can move each point by at most the translation limit
     # plus the effect of scale and rotation at its distance from the origin.
     angle = radians(MAX_ROTATION_DEGREES)
@@ -357,18 +357,22 @@ def _orb_candidate_mask(source, target, width, height, ratio):
     refinement_margin = _refinement_shift_limit(ratio) + ceil(
         hypot(CORNER_REFINEMENT_RADIUS_PX, CORNER_REFINEMENT_RADIUS_PX)
     )
-    radius = (
+    return (
         _translation_limit(width, height)
         + relative_motion * np.linalg.norm(source, axis=1)
         + refinement_margin
-    )
+    ) ** 2
+
+
+def _orb_candidate_mask(source, target, width, height, ratio):
+    radii = _orb_candidate_radii(source, width, height, ratio)
     allowed = np.empty((len(source), len(target)), dtype=np.uint8)
     # Keep the mask dense for OpenCV but bound temporary coordinate arrays.
     for start in range(0, len(source), 128):
         block = slice(start, start + 128)
         delta = source[block, None, :] - target[None, :, :]
         distance_squared = np.einsum("ijk,ijk->ij", delta, delta)
-        np.less_equal(distance_squared, radius[block, None] ** 2, out=allowed[block])
+        np.less_equal(distance_squared, radii[block, None], out=allowed[block])
     return allowed
 
 
@@ -406,6 +410,22 @@ def _orb_matches(reference, image, mask, *, limit_displacement=True, features=No
         return np.empty((0, 2)), np.empty((0, 2)), 0.0
     source, target, sd, rd, ratio = extracted
     height, width = reference.shape
+    kernels = registration_kernels()
+    if limit_displacement and kernels is not None:
+        # Evaluate the same eligibility relation and integer Hamming distances
+        # without materializing an all-pairs mask or its transposed copy.
+        radii = _orb_candidate_radii(source, width, height, ratio)
+        descriptors = (
+            np.ascontiguousarray(sd).view(np.uint64),
+            np.ascontiguousarray(rd).view(np.uint64),
+        )
+        forward = kernels.hamming_nearest(source, target, *descriptors, radii, False)
+        backward = kernels.hamming_nearest(source, target, *descriptors, radii, True)
+        keep = np.flatnonzero(
+            (forward >= 0)
+            & (backward[np.maximum(forward, 0)] == np.arange(len(source)))
+        )
+        return source[keep], target[forward[keep]], ratio
     allowed = (
         _orb_candidate_mask(source, target, width, height, ratio)
         if limit_displacement
@@ -668,6 +688,57 @@ def _batch_subpixel(reference, image, points, positions, size):
     return result
 
 
+def _select_patch_peaks(scores, contrasts, centers, indices, radius):
+    """Apply every scalar peak veto to a bounded group of OpenCV score maps."""
+    n, side, _ = scores.shape
+    flat = scores.reshape(n, -1)
+    peaks = flat.argmax(axis=1)
+    x, y = peaks % side, peaks // side
+    r = np.arange(n)
+    peak = flat[r, peaks].astype(np.float64)
+    interior = (x > 0) & (x < 2 * radius) & (y > 0) & (y < 2 * radius)
+    # Boundary peaks are vetoed; clamping only makes vectorized indexing safe.
+    xx, yy = np.clip(x, 1, side - 2), np.clip(y, 1, side - 2)
+    c = scores[r, yy, xx]
+    dx = (scores[r, yy, xx + 1] - scores[r, yy, xx - 1]) / 2
+    dy = (scores[r, yy + 1, xx] - scores[r, yy - 1, xx]) / 2
+    a = scores[r, yy, xx + 1] + scores[r, yy, xx - 1] - 2 * c
+    b = scores[r, yy + 1, xx] + scores[r, yy - 1, xx] - 2 * c
+    xy = (
+        scores[r, yy + 1, xx + 1]
+        - scores[r, yy + 1, xx - 1]
+        - scores[r, yy - 1, xx + 1]
+        + scores[r, yy - 1, xx - 1]
+    ) / 4
+    determinant = a * b - xy * xy
+    offset = np.full((n, 2), np.nan, np.float32)
+    valid = interior & (a < 0) & (determinant > 0)
+    offset[valid] = (
+        np.column_stack((xy * dy - b * dx, xy * dx - a * dy))[valid]
+        / determinant[valid, None]
+    )
+    grid = np.arange(side)
+    far = (grid[None, None, :] - x[:, None, None]) ** 2 + (
+        grid[None, :, None] - y[:, None, None]
+    ) ** 2 >= 4
+    competing = np.maximum(0, np.where(far, scores, -np.inf).max(axis=(1, 2))).astype(
+        np.float64
+    )
+    best = np.sqrt(np.maximum(0, 1 - peak**2))
+    other = np.sqrt(np.maximum(0, 1 - competing**2))
+    # The accepted implementation multiplies a float32 contrast by a Python scalar.
+    unambiguous = contrasts * (other - best).astype(np.float32) >= 1
+    valid &= (
+        (contrasts >= 3)
+        & (peak >= 0.85)
+        & (np.max(np.abs(offset), axis=1) <= 1)
+        & unambiguous
+    )
+    kept = indices[valid]
+    integers = centers[kept] + np.column_stack((x - radius, y - radius))[valid]
+    return kept, integers + offset[valid], integers
+
+
 def _batch_match_patches(reference, image, points, seeds, limit, radius, grid):
     size = 21
     height, width = image.shape
@@ -689,29 +760,16 @@ def _batch_match_patches(reference, image, points, seeds, limit, radius, grid):
     searches = _patches(image, centers[indices], size + 2 * radius).reshape(
         -1, size + 2 * radius, size + 2 * radius
     )
-    kept, positions, integers = [], [], []
-    for i, index in enumerate(indices):
-        if contrasts[i] < 3:
-            continue
-        scores = cv2.matchTemplate(searches[i], templates[i], cv2.TM_CCOEFF_NORMED)
-        _, peak, _, (x, y) = cv2.minMaxLoc(scores)
-        if peak < 0.85 or not (0 < x < 2 * radius and 0 < y < 2 * radius):
-            continue
-        far = (grid - x) ** 2 + (grid[:, None] - y) ** 2 >= 4
-        competing = max(0.0, float(scores[far].max()))
-        best_rms = sqrt(max(0, 1 - peak**2))
-        other_rms = sqrt(max(0, 1 - competing**2))
-        offset = _quadratic_peak_offset(scores, x, y)
-        if offset is None or contrasts[i] * (other_rms - best_rms) < 1:
-            continue
-        integer = centers[index] + [x - radius, y - radius]
-        kept.append(index)
-        integers.append(integer)
-        positions.append(integer + offset)
-    if not kept:
+    all_scores = np.full((len(indices), 2 * radius + 1, 2 * radius + 1), -1, np.float32)
+    for i in np.flatnonzero(contrasts >= 3):
+        cv2.matchTemplate(
+            searches[i], templates[i], cv2.TM_CCOEFF_NORMED, all_scores[i]
+        )
+    kept, positions, integers = _select_patch_peaks(
+        all_scores, contrasts, centers, indices, radius
+    )
+    if not len(kept):
         return result
-    kept = np.array(kept)
-    positions, integers = np.array(positions), np.array(integers)
     scores = _batch_scores(reference, image, positions, points[kept], size)
     integer_scores = _batch_scores(reference, image, integers, points[kept], size)
     better = integer_scores > scores
