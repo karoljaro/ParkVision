@@ -53,3 +53,19 @@ modeli, jest wyłączony z przepustowości przetwarzania. Domyślne wykonanie
 referencyjne nie importuje Numba ani llvmlite.
 
 Nie zaimplementowano bazy, REST API, SSR ani zewnętrznego routingu drogowego. Diagnostyczny SVG nie jest interfejsem produkcyjnej nawigacji.
+
+## Poprawki 0.3.1
+
+Tracking demonstracyjnego RTSP używa sekund hostowego czasu odbioru z własnej
+osi sesji; pliki zachowują PTS. Restart nadal czyści historię. Wewnętrzny segment
+sesji jest skrótem pełnej pary parking/kamera, bez zmiany domenowych ID.
+
+Zmiana kształtu metryki: `throughput_samples_per_second` ma teraz strukturę
+`{parking_id: {camera_id: samples_per_second}}`. Konsumenci wcześniejszego płaskiego
+słownika muszą uwzględnić parking. Łączna przepustowość obejmuje wszystkie kamery
+w tym samym oknie, niezależnie od powtarzanych CameraId.
+
+Skalarny i batched tor rafinacji mają jawny wspólny próg rangi
+`max(rows, columns) * eps(dtype derivatives)`. Zachowano konserwatywną odmowę
+słabego drugiego kierunku float32; nie używa się domyślnego cutoff wewnętrznego
+float64 z lstsq. Nie zmieniono TTL, limitu wieku ani pozostałych bramek.

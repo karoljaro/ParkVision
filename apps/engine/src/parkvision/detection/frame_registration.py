@@ -463,6 +463,12 @@ def _normalized_patch(image, point, size):
     return patch / max(float(norm), 1e-6)
 
 
+def _subpixel_rank_rcond(derivatives):
+    # Use the precision of the measured derivatives, including float32 inputs.
+    # NumPy lstsq's internal float64 cutoff is too permissive for that evidence.
+    return max(derivatives.shape[-2:]) * np.finfo(derivatives.dtype).eps
+
+
 def _fit_subpixel_patch(reference, image, point, position, size):
     # Compare actual pixels in the sample with an interpolated reference.
     # Resampling both sides or resampling an already softened source is biased
@@ -485,7 +491,9 @@ def _fit_subpixel_patch(reference, image, point, position, size):
                 for delta in np.eye(2) * epsilon
             ]
         )
-        step, _, rank, _ = np.linalg.lstsq(derivatives, residual, rcond=None)
+        step, _, rank, _ = np.linalg.lstsq(
+            derivatives, residual, rcond=_subpixel_rank_rcond(derivatives)
+        )
         if rank < 2 or np.linalg.norm(offset + step) > 0.75:
             return None
         offset += step
@@ -642,12 +650,10 @@ def _batch_subpixel(reference, image, points, positions, size):
             ],
             axis=2,
         )
-        # Batched SVD solves the same least-squares problem, including the
-        # scalar lstsq default rank threshold. No normal-equation inversion.
+        # Both paths explicitly use the measured dtype's conservative cutoff.
+        # No normal-equation inversion or relaxed weak-direction acceptance.
         u, values, vh = np.linalg.svd(derivatives, full_matrices=False)
-        full_rank = values[:, 1] > (
-            max(derivatives.shape[1:]) * np.finfo(derivatives.dtype).eps * values[:, 0]
-        )
+        full_rank = values[:, 1] > (_subpixel_rank_rcond(derivatives) * values[:, 0])
         projected = np.einsum("npi,np->ni", u, sample[active] - estimate)
         divided = np.divide(
             projected, values, out=np.zeros_like(projected), where=values > 0

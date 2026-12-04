@@ -217,7 +217,11 @@ class _Camera:
 
     def new_session(self, at):
         spec = self.spec
-        session_id = f"multi/{self.run_id}/{spec.setup.camera_id}/{self.epoch}"
+        # Domain identifiers are opaque, not session path segments. Length-prefix
+        # the parking/camera pair before hashing to preserve its full identity.
+        parking, camera = self.key
+        identity = sha256(f"{len(parking)}:{parking}{camera}".encode()).hexdigest()
+        session_id = f"multi/{self.run_id}/{identity}/{self.epoch}"
         if spec.trust_mode == "qualified":
             self.session = LiveSession(
                 spec.setup,
@@ -515,6 +519,10 @@ class MultiCameraRuntime:
                 progressed = False
                 for camera, pump in zip(self.cameras, self.pumps):
                     epoch, health, reason, ended, pending = pump.status()
+                    # A receipt observed in this status may be newer than the
+                    # outer loop timestamp (especially after another camera).
+                    if live:
+                        at = self.clock()
                     if camera.finished:
                         continue
                     if epoch != camera.epoch:
@@ -731,12 +739,15 @@ class MultiCameraRuntime:
             - acceleration["warmup_seconds"],
             1e-9,
         )
-        result["throughput_samples_per_second"] = {
-            c.spec.setup.camera_id: c.counts["completed"] / processing_seconds
-            for c in self.cameras
-        }
-        result["throughput_total_samples_per_second"] = sum(
-            result["throughput_samples_per_second"].values()
+        rates = {}
+        for camera in self.cameras:
+            parking_id, camera_id = camera.key
+            rates.setdefault(parking_id, {})[camera_id] = (
+                camera.counts["completed"] / processing_seconds
+            )
+        result["throughput_samples_per_second"] = rates
+        result["throughput_total_samples_per_second"] = (
+            sum(c.counts["completed"] for c in self.cameras) / processing_seconds
         )
         return result
 
@@ -772,7 +783,12 @@ class MultiCameraRuntime:
                 )
                 camera.session.apply(result, at, event.pts_seconds)
             else:
-                rows = camera.session.assess(result, event.pts_seconds)
+                tracking_time = (
+                    captured.timestamp()
+                    if camera.mapping.kind == "host_utc"
+                    else event.pts_seconds
+                )
+                rows = camera.session.assess(result, tracking_time)
                 camera.session.apply(
                     rows,
                     replace(event.frame, captured_at=captured),
