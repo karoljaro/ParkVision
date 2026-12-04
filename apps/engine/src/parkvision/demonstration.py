@@ -23,15 +23,10 @@ from .demonstration_snapshot import (
     snapshot_fields,
     video_basename,
 )
-from .detection.assignment_continuity import AssignmentContinuity
-from .detection.occupancy_rules import DEMONSTRATION_RULE, assess_demonstration
-from .domain.temporal_occupancy import (
-    SlotObservation,
-    StreamKey,
-    TemporalPolicy,
-    initial_state,
-    observe_draft_slot,
-)
+from .detection.occupancy_rules import DEMONSTRATION_RULE
+from .occupancy.demo_session import DemonstrationSession
+from .occupancy.observe import ObservationSetup
+
 from .labelme_configuration import load_labelme_configuration
 from .occupancy.inference import predict_frame
 from .occupancy.geometry import CameraGeometry
@@ -323,25 +318,14 @@ def demonstrate_video(
                 * (width - 1, height - 1)
                 for p in projections
             }
-            keys = {
-                slot: StreamKey(
-                    configuration.parking.id,
-                    camera.id,
-                    slot,
-                    configuration.revision,
-                    annotation_sha256,
-                    f"demonstration/{run_id}",
-                )
-                for slot in labels
-            }
-            states = {
-                slot: initial_state(key, PTS_ORIGIN, trust_mode="demonstration")
-                for slot, key in keys.items()
-            }
-            policy = TemporalPolicy()
-            continuity = AssignmentContinuity(
-                projections, width, height, max_seconds=policy.unknown_hold_seconds
+            tracker = DemonstrationSession(
+                ObservationSetup(
+                    configuration, annotation_sha256, camera.id, projections
+                ),
+                f"demonstration/{run_id}",
             )
+            tracker.start(PTS_ORIGIN)
+            continuity = tracker.continuity
 
             clock_id = None
             if pace:
@@ -404,7 +388,6 @@ def demonstrate_video(
                     raise ValueError("Video dimensions differ from the draft geometry")
 
                 failure_reason = "demonstration_failed"
-                at = frame.captured_at
                 timings = {}
                 before_frame = perf_counter()
                 image_hash = sha256(frame.image).hexdigest()
@@ -416,30 +399,8 @@ def demonstrate_video(
                         models, frame, projections, timings=timings if profile else None
                     )
                     detections = inference.detections
-                    rows = assess_demonstration(
-                        projections, width, height, inference.probabilities, detections
-                    )
-                    before_continuity = perf_counter() if profile else None
-                    tracked = continuity.observe(
-                        rows,
-                        detections,
-                        pts,
-                        (
-                            slot
-                            for slot, state in states.items()
-                            if state.estimated_state == "occupied"
-                        ),
-                    )
-                    if before_continuity is not None:
-                        timings["assignment_continuity_seconds"] = (
-                            perf_counter() - before_continuity
-                        )
-                    for slot, index in tracked.items():
-                        rows[slot].update(
-                            raw="unknown",
-                            reason="tracked_vehicle_leaving_slot",
-                            tracked=[index],
-                        )
+                    rows = tracker.assess(inference, pts)
+
                 except OSError, ValueError, RuntimeError, cv2.error:
                     continuity.clear()
                     reason = "inference_error"
@@ -466,48 +427,13 @@ def demonstrate_video(
                 failure_reason = "video_changed_or_unavailable"
                 check_video()
                 failure_reason = "demonstration_failed"
-                for slot, row in rows.items():
-                    observation = SlotObservation(
-                        key=keys[slot],
-                        sequence=frame.sequence,
-                        captured_at=at,
-                        evaluated_at=at,
-                        state=row["raw"],
-                        unknown_reason=row["reason"],
-                        source_id=video_sha256,
-                        image_sha256=image_hash,
-                        view_confirmed=False,
-                        frame_status=reason or "observed",
-                        visibility="partial" if row["occluders"] else "unassessed",
-                    )
-                    update = observe_draft_slot(
-                        states[slot],
-                        observation,
-                        at,
-                        policy,
-                        free_veto=row["raw"] == "unknown"
-                        and (
-                            bool(row.get("tracked"))
-                            or any(
-                                row[field]
-                                for field in (
-                                    "assigned",
-                                    "competing",
-                                    "uncertain",
-                                    "occluders",
-                                )
-                            )
-                        ),
-                        withdraw_free_on_occupied=row["raw"] == "occupied"
-                        and bool(row["assigned"]),
-                    )
-                    if update.disposition != "accepted":
-                        raise ValueError("Nonmonotonic demonstration observation")
-                    states[slot] = state = update.state
-                    row["estimate"] = state.estimated_state
-                    row["temporal"] = (
-                        "stable" if state.status == "confirmed" else state.status
-                    )
+                tracker.apply(
+                    rows,
+                    frame,
+                    image_hash=image_hash,
+                    failure=reason,
+                    source_id=video_sha256,
+                )
 
                 before_render = perf_counter()
                 image = _render(frame.image, outlines, labels, rows, detections)

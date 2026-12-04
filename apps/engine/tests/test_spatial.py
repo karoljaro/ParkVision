@@ -263,3 +263,126 @@ def test_routing_is_explicit_directed_versioned_and_does_not_approve_roads(spati
     graph["map_revision"] += 1
     with pytest.raises(ValueError, match="version"):
         validate_graph(graph, spatial_map)
+
+
+def test_dynamic_route_reselects_targets_and_honors_expiry_and_trust(spatial_map):
+    from datetime import datetime, timedelta, timezone
+    from parkvision.spatial.routing import route_to_available
+
+    at = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    graph = graph_for(spatial_map)
+    row = dict(
+        parking_id="synthetic-parking",
+        slot_id="slot-01",
+        state="free",
+        confirmed_available=True,
+        valid_until=(at + timedelta(seconds=2)).isoformat(),
+    )
+    availability = dict(
+        map_id=spatial_map["id"], map_revision=1, as_of=at.isoformat(), slots=[row]
+    )
+    assert (
+        route_to_available(graph, spatial_map, "entry", availability, at=at)["status"]
+        == "no_route"
+    )
+    result = route_to_available(
+        graph, spatial_map, "entry", availability, at=at, allow_proposed=True
+    )
+    assert result["status"] == "route" and result["demonstration"]
+    assert (
+        route_to_available(
+            graph,
+            spatial_map,
+            "entry",
+            availability,
+            at=at + timedelta(seconds=2),
+            allow_proposed=True,
+        )["status"]
+        == "no_available_slot"
+    )
+    row.update(
+        state="unknown",
+        confirmed_available=False,
+        estimate=dict(
+            state="free",
+            status="confirmed",
+            trust_mode="demonstration",
+            valid_until=row["valid_until"],
+        ),
+    )
+    assert (
+        route_to_available(
+            graph, spatial_map, "entry", availability, at=at, allow_proposed=True
+        )["status"]
+        == "no_available_slot"
+    )
+    assert (
+        route_to_available(
+            graph,
+            spatial_map,
+            "entry",
+            availability,
+            at=at,
+            allow_proposed=True,
+            allow_demonstration=True,
+        )["availability_trust_mode"]
+        == "demonstration"
+    )
+    row["estimate"]["status"] = "held"
+    assert (
+        route_to_available(
+            graph,
+            spatial_map,
+            "entry",
+            availability,
+            at=at,
+            allow_proposed=True,
+            allow_demonstration=True,
+        )["status"]
+        == "no_available_slot"
+    )
+
+
+def test_runtime_svg_cannot_promote_or_change_static_geometry(spatial_map):
+    from parkvision.spatial.preview import runtime_svg
+
+    original = copy.deepcopy(spatial_map)
+    snapshot = dict(
+        map_id=spatial_map["id"],
+        map_revision=1,
+        as_of="2000-01-01T00:00:00+00:00",
+        slots=[
+            dict(
+                parking_id="synthetic-parking",
+                slot_id="slot-01",
+                state="unknown",
+                estimate=dict(
+                    state="free", status="confirmed", trust_mode="demonstration"
+                ),
+            )
+        ],
+    )
+    svg = runtime_svg(spatial_map, snapshot, graph_for(spatial_map))
+    assert "stroke-dasharray" in svg and "wolne*" in svg
+    assert spatial_map == original
+    with pytest.raises(ValueError, match="revisions"):
+        runtime_svg(spatial_map, {**snapshot, "map_revision": 2})
+
+
+def test_combination_keeps_independent_frames_and_rejects_identity_conflicts(
+    spatial_map,
+):
+    from parkvision.spatial.model import combine_maps
+
+    merged = combine_maps(
+        [spatial_map, copy.deepcopy(spatial_map)], map_id="merged", revision=2
+    )
+    assert (
+        len(merged["frames"]) == 1
+        and merged["id"] == "merged"
+        and merged["revision"] == 2
+    )
+    changed = copy.deepcopy(spatial_map)
+    changed["frames"][0]["reference"] = "different-reference"
+    with pytest.raises(ValueError, match="Conflicting frames"):
+        combine_maps([spatial_map, changed], map_id="bad")

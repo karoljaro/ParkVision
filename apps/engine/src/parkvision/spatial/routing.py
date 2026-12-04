@@ -122,3 +122,81 @@ def shortest_route(
                 previous[following] = current, edge
                 heapq.heappush(queue, (candidate, following))
     return None
+
+
+def route_to_available(
+    graph,
+    spatial_map,
+    start,
+    availability,
+    *,
+    at,
+    allow_proposed=False,
+    allow_demonstration=False,
+):
+    """Re-evaluate targets from a fresh snapshot; do not cache occupancy in geometry."""
+    from datetime import datetime
+
+    validate_graph(graph, spatial_map)
+    areas = {a["id"]: a for a in spatial_map["areas"]}
+    access = {
+        (areas[n["area_id"]]["parking_id"], n["slot_id"])
+        for n in graph["nodes"]
+        if n["kind"] == "slot_access"
+    }
+    if (availability["map_id"], availability["map_revision"]) != (
+        spatial_map["id"],
+        spatial_map["revision"],
+    ):
+        raise ValueError("Availability and route map revisions differ")
+    observed = datetime.fromisoformat(availability["as_of"])
+    if at.utcoffset() is None or observed.utcoffset() is None or observed > at:
+        raise ValueError("Routing requires a valid coordinator timestamp")
+    targets, routes = [], []
+    for row in availability["slots"]:
+        expiry, trust = row.get("valid_until"), "qualified"
+        allowed = row.get("confirmed_available") is True and row["state"] == "free"
+        estimate = row.get("estimate")
+        if not allowed and allow_demonstration and estimate is not None:
+            allowed = (
+                estimate["trust_mode"] == "demonstration"
+                and estimate["state"] == "free"
+                and estimate["status"] == "confirmed"
+            )
+            expiry, trust = estimate["valid_until"], "demonstration"
+        if not allowed or expiry is None or at >= datetime.fromisoformat(expiry):
+            continue
+        target = row["parking_id"], row["slot_id"]
+        targets.append(target)
+        route = (
+            shortest_route(
+                graph, spatial_map, start, *target, allow_proposed=allow_proposed
+            )
+            if target in access
+            else None
+        )
+        if route is not None:
+            routes.append((route["cost"], target, expiry, trust, route))
+    base = dict(
+        map_id=spatial_map["id"],
+        map_revision=spatial_map["revision"],
+        as_of=at.isoformat(),
+        start=start,
+    )
+    if not routes:
+        return {
+            **base,
+            "status": "no_route" if targets else "no_available_slot",
+            "target": None,
+            "route": None,
+        }
+    _, target, expiry, trust, route = min(routes, key=lambda r: (r[0], r[1]))
+    return {
+        **base,
+        "status": "route",
+        "target": {"parking_id": target[0], "slot_id": target[1]},
+        "valid_until": expiry,
+        "availability_trust_mode": trust,
+        "demonstration": trust == "demonstration" or route["uses_proposed_roads"],
+        "route": route,
+    }

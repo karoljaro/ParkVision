@@ -12,9 +12,9 @@ from .models import load_models
 class SharedModels:
     """Share weights while serializing device work; temporal state stays outside."""
 
-    def __init__(self, models):
+    def __init__(self, models, *, execution_lock=None):
         self._models = models
-        self._lock = Lock()
+        self._lock = execution_lock if execution_lock is not None else Lock()
 
     def __getattr__(self, name):
         return getattr(self._models, name)
@@ -29,16 +29,29 @@ class SharedModels:
 
 
 class ModelPool:
-    def __init__(self, loader=load_models):
+    def __init__(self, loader=load_models, *, execution_locks=None):
         self._loader, self._models, self._lock = loader, {}, Lock()
+        self._execution_locks, self._execution_guard = execution_locks or ({}, Lock())
+
+    def fork(self):
+        """Use the same loader with independent weight storage for comparisons."""
+        return ModelPool(
+            self._loader, execution_locks=(self._execution_locks, self._execution_guard)
+        )
 
     def get(self, assets, *, backend, device):
         key = (file_hash(assets), backend, device)
         with self._lock:
             if key not in self._models:
-                self._models[key] = SharedModels(
-                    self._loader(assets, device=device, model=backend)
-                )
+                loaded = self._loader(assets, device=device, model=backend)
+                selected_device = getattr(loaded, "device", device)
+                execution_lock = None
+                if selected_device.startswith("cuda"):
+                    with self._execution_guard:
+                        execution_lock = self._execution_locks.setdefault(
+                            selected_device, Lock()
+                        )
+                self._models[key] = SharedModels(loaded, execution_lock=execution_lock)
             return self._models[key]
 
 
@@ -219,7 +232,7 @@ class AvailabilityRegistry:
             if self.authorities.get(physical) == stream.camera_id:
                 self._rows[physical] = state, view_status, view_valid_until
 
-    def snapshot(self, at):
+    def snapshot(self, at, *, include_estimates=False):
         if at.utcoffset() is None:
             raise ValueError("Snapshot clock requires a timezone")
         if self._clock is not None and at < self._clock:
@@ -256,6 +269,31 @@ class AvailabilityRegistry:
                     "authority_camera_id": self.authorities.get(physical),
                 }
             )
+        if include_estimates:
+            for row in rows:
+                evidence = self._rows.get((row["parking_id"], row["slot_id"]))
+                row["estimate"] = None
+                if evidence is not None:
+                    temporal = evidence[0]
+                    until = estimate_valid_until(temporal, self.policy)
+                    if (
+                        temporal.trust_mode == "demonstration"
+                        and temporal.updated_at <= at
+                        and until is not None
+                        and at < until
+                        and temporal.status in {"confirmed", "held"}
+                    ):
+                        identity = temporal.key
+                        row["estimate"] = {
+                            "state": temporal.estimated_state,
+                            "status": temporal.status,
+                            "trust_mode": "demonstration",
+                            "valid_until": until.isoformat(),
+                            "camera_id": identity.camera_id,
+                            "session_id": identity.session_id,
+                            "configuration_revision": identity.configuration_revision,
+                            "configuration_sha256": identity.configuration_sha256,
+                        }
         return {
             "schema_version": 1,
             "map_id": self.map_id,

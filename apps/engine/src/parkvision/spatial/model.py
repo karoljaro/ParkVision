@@ -439,3 +439,43 @@ def to_geojson(data):
         "map_revision": data["revision"],
         "features": features,
     }
+
+
+def combine_maps(maps, *, map_id, revision=1):
+    """Keep independently calibrated frames; never infer a transform between areas."""
+    from copy import deepcopy
+
+    if not maps:
+        raise ValueError("At least one map is required")
+    combined = dict(
+        schema_version=SCHEMA_VERSION,
+        kind=KIND,
+        id=map_id,
+        revision=revision,
+        parkings=[],
+        frames=[],
+        areas=[],
+        slots=[],
+        features=[],
+        cameras=[],
+    )
+    identities = {
+        "parkings": ("id",),
+        "frames": ("id",),
+        "areas": ("id",),
+        "slots": ("parking_id", "id"),
+        "features": ("id",),
+        "cameras": ("parking_id", "camera_id"),
+    }
+    for field, keys in identities.items():
+        rows = {}
+        for data in maps:
+            validate_map(data)
+            for row in data[field]:
+                identity = tuple(row[key] for key in keys)
+                if identity in rows and rows[identity] != row:
+                    raise ValueError(f"Conflicting {field} identity: {identity}")
+                rows[identity] = deepcopy(row)
+        combined[field] = list(rows.values())
+    validate_map(combined)
+    return combined

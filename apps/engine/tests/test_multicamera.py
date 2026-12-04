@@ -259,3 +259,39 @@ def test_shared_model_pool_loads_once_and_serializes_inference(tmp_path):
             workers.map(lambda i: first.predict_frame(i, (), timings=None), range(6))
         )
     assert results == list(range(6)) and len(calls) == 1
+
+
+def test_gpu_execution_is_bounded_across_different_models_and_weight_pools(tmp_path):
+    assets = tmp_path / "assets.json"
+    assets.write_text("{}")
+    guard = Lock()
+    active = maximum = 0
+
+    class GPU:
+        device = "cuda:0"
+
+        def predict_frame(self, *args, **kwargs):
+            nonlocal active, maximum
+            with guard:
+                active += 1
+                maximum = max(maximum, active)
+            sleep(0.02)
+            with guard:
+                active -= 1
+
+        def predict(self, *args, **kwargs):
+            return self.predict_frame(*args, **kwargs)
+
+    pool = ModelPool(loader=lambda *a, **k: GPU())
+    other = pool.fork()
+    first = pool.get(assets, backend="acpds-rcnn", device="cuda")
+    second = other.get(assets, backend="convnext-roi4", device="cuda")
+    with ThreadPoolExecutor(max_workers=2) as worker:
+        futures = [
+            worker.submit(first.predict_frame, None, ()),
+            worker.submit(second.predict, None, ()),
+        ]
+        for future in futures:
+            future.result()
+    assert maximum == 1
+    assert first._models is not second._models

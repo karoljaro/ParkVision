@@ -18,6 +18,8 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
+from ..detection.registration_acceleration import warm_registration_acceleration
+
 from .models import (
     CONVNEXT_SHA256,
     DEVICE_CHOICES,
@@ -145,8 +147,6 @@ class LiveSession:
         diagnostic = set(diagnostic_slot_ids)
         if not diagnostic <= projected:
             raise ValueError("Diagnostic slot IDs must have projections in this camera")
-        if projected != {slot.id for slot in configuration.slots}:
-            raise ValueError("Every slot must have a projection in the selected camera")
         if not projected - diagnostic:
             raise ValueError("At least one physical parking slot is required")
         self.diagnostic = diagnostic
@@ -380,6 +380,7 @@ def run_live(
         raise ValueError("Sampling rate must be positive and finite")
     if profile and live:
         raise ValueError("Detailed profiling requires a finite video source")
+    warm_registration_acceleration()
     view = ViewMonitor(integrity_reference, view_check_interval, view_valid_seconds)
     session.start(clock() if live else video_anchor)
     skipped = processed = event_index = 0

@@ -1,6 +1,6 @@
 [project]
 name = "parkvision-engine"
-version = "0.2.2"
+version = "0.3.0"
 description = "Computer vision engine for intelligent parking management"
 requires-python = ">=3.14.8"
 dependencies = [
@@ -19,6 +19,7 @@ occupancy = [
 parkvision-occupancy-demo = "parkvision.occupancy.demo:main"
 parkvision-occupancy-live = "parkvision.occupancy.live:cli"
 parkvision-occupancy-observe = "parkvision.occupancy.observe:main"
+parkvision-multi-camera = "parkvision.occupancy.runtime_cli:main"
 parkvision-spatial-map = "parkvision.spatial.cli:main"
 
 [dependency-groups]
