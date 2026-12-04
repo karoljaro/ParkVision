@@ -8,6 +8,8 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from .registration_acceleration import registration_kernels
+
 
 @dataclass(frozen=True, slots=True)
 class Registration:
@@ -566,6 +568,186 @@ def _refine_match(reference, image, seed, point, limit, radius, grid):
     return match
 
 
+def _patches(image, points, size):
+    kernels = registration_kernels()
+    if kernels is not None:
+        method = (
+            kernels.patches_parallel if len(points) >= 32 else kernels.patches_serial
+        )
+        return method(image, np.ascontiguousarray(points, dtype=np.float64), size)
+    return np.array(
+        [cv2.getRectSubPix(image, (size, size), tuple(p)).ravel() for p in points],
+        dtype=image.dtype,
+    ).reshape(-1, size * size)
+
+
+def _normalize_patches(patches):
+    patches -= patches.mean(axis=1, keepdims=True)
+    return patches / np.maximum(np.linalg.norm(patches, axis=1, keepdims=True), 1e-6)
+
+
+def _batch_scores(reference, image, source, target, size):
+    kernels = registration_kernels()
+    if kernels is not None:
+        return kernels.scores_parallel(
+            reference,
+            image,
+            np.ascontiguousarray(source, dtype=np.float64),
+            np.ascontiguousarray(target, dtype=np.float64),
+            size,
+        )
+    margin = size // 2 + 1
+    height, width = reference.shape
+    valid = np.all(
+        (source >= margin)
+        & (target >= margin)
+        & (source < [width - margin, height - margin])
+        & (target < [width - margin, height - margin]),
+        axis=1,
+    )
+    result = np.full(len(source), -1.0)
+    a = _patches(reference, target[valid], size).astype(float)
+    b = _patches(image, source[valid], size).astype(float)
+    contrast = (a.std(axis=1) >= 3) & (b.std(axis=1) >= 3)
+    a -= a.mean(axis=1, keepdims=True)
+    b -= b.mean(axis=1, keepdims=True)
+    denominator = np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1)
+    result[np.flatnonzero(valid)[contrast]] = (
+        np.sum(a[contrast] * b[contrast], axis=1) / denominator[contrast]
+    )
+    return result
+
+
+def _batch_subpixel(reference, image, points, positions, size):
+    sample_center = np.rint(positions)
+    centers = sample_center - positions + points
+    sample = _normalize_patches(_patches(image, sample_center, size))
+    offsets = np.zeros_like(positions)
+    alive = np.ones(len(points), bool)
+    active = np.arange(len(points))
+    epsilon = 1 / 32
+    for _ in range(4):
+        if not len(active):
+            break
+        center = centers[active] - offsets[active]
+        estimate = _normalize_patches(_patches(reference, center, size))
+        derivatives = np.stack(
+            [
+                (
+                    _normalize_patches(_patches(reference, center - delta, size))
+                    - _normalize_patches(_patches(reference, center + delta, size))
+                )
+                / (2 * epsilon)
+                for delta in np.eye(2) * epsilon
+            ],
+            axis=2,
+        )
+        # Batched SVD solves the same least-squares problem, including the
+        # scalar lstsq default rank threshold. No normal-equation inversion.
+        u, values, vh = np.linalg.svd(derivatives, full_matrices=False)
+        full_rank = values[:, 1] > (
+            max(derivatives.shape[1:]) * np.finfo(derivatives.dtype).eps * values[:, 0]
+        )
+        projected = np.einsum("npi,np->ni", u, sample[active] - estimate)
+        divided = np.divide(
+            projected, values, out=np.zeros_like(projected), where=values > 0
+        )
+        steps = np.einsum("nij,ni->nj", vh, divided)
+        good = full_rank & (np.linalg.norm(offsets[active] + steps, axis=1) <= 0.75)
+        alive[active[~good]] = False
+        offsets[active[good]] += steps[good]
+        active = active[good & (np.linalg.norm(steps, axis=1) >= 0.002)]
+    result = positions + offsets
+    result[~alive] = np.nan
+    return result
+
+
+def _batch_match_patches(reference, image, points, seeds, limit, radius, grid):
+    size = 21
+    height, width = image.shape
+    centers = points + np.rint(seeds - points)
+    margin = size // 2 + 1
+    valid = np.all(
+        (points >= margin)
+        & (points < [width - margin, height - margin])
+        & (centers >= margin + radius)
+        & (centers < [width - margin - radius, height - margin - radius]),
+        axis=1,
+    )
+    result = np.full(points.shape, np.nan)
+    indices = np.flatnonzero(valid)
+    if not len(indices):
+        return result
+    templates = _patches(reference, points[indices], size).reshape(-1, size, size)
+    contrasts = templates.std(axis=(1, 2))
+    searches = _patches(image, centers[indices], size + 2 * radius).reshape(
+        -1, size + 2 * radius, size + 2 * radius
+    )
+    kept, positions, integers = [], [], []
+    for i, index in enumerate(indices):
+        if contrasts[i] < 3:
+            continue
+        scores = cv2.matchTemplate(searches[i], templates[i], cv2.TM_CCOEFF_NORMED)
+        _, peak, _, (x, y) = cv2.minMaxLoc(scores)
+        if peak < 0.85 or not (0 < x < 2 * radius and 0 < y < 2 * radius):
+            continue
+        far = (grid - x) ** 2 + (grid[:, None] - y) ** 2 >= 4
+        competing = max(0.0, float(scores[far].max()))
+        best_rms = sqrt(max(0, 1 - peak**2))
+        other_rms = sqrt(max(0, 1 - competing**2))
+        offset = _quadratic_peak_offset(scores, x, y)
+        if offset is None or contrasts[i] * (other_rms - best_rms) < 1:
+            continue
+        integer = centers[index] + [x - radius, y - radius]
+        kept.append(index)
+        integers.append(integer)
+        positions.append(integer + offset)
+    if not kept:
+        return result
+    kept = np.array(kept)
+    positions, integers = np.array(positions), np.array(integers)
+    scores = _batch_scores(reference, image, positions, points[kept], size)
+    integer_scores = _batch_scores(reference, image, integers, points[kept], size)
+    better = integer_scores > scores
+    positions[better], scores[better] = integers[better], integer_scores[better]
+    good = (np.linalg.norm(positions - seeds[kept], axis=1) <= limit) & (scores >= 0.85)
+    kept, positions = kept[good], positions[good]
+    if not len(kept):
+        return result
+    refined = _batch_subpixel(reference, image, points[kept], positions, size)
+    good = np.isfinite(refined).all(axis=1)
+    kept, refined = kept[good], refined[good]
+    if len(kept):
+        good = (np.linalg.norm(refined - seeds[kept], axis=1) <= limit) & (
+            _batch_scores(reference, image, refined, points[kept], size) >= 0.85
+        )
+        result[kept[good]] = refined[good]
+    return result
+
+
+def _batch_refine_matches(reference, image, seeds, points, limit, radius, grid):
+    forward = _batch_match_patches(reference, image, points, seeds, limit, radius, grid)
+    good = np.isfinite(forward).all(axis=1)
+    indices = np.flatnonzero(good)
+    if len(indices):
+        back = _batch_match_patches(
+            image, reference, forward[good], points[good], limit, radius, grid
+        )
+        accepted = np.isfinite(back).all(axis=1)
+        accepted[accepted] &= (
+            np.linalg.norm(back[accepted] - points[indices[accepted]], axis=1) <= 0.75
+        )
+        forward[indices[~accepted]] = np.nan
+        indices = indices[accepted]
+        if len(indices):
+            passed = (
+                _batch_scores(reference, image, forward[indices], points[indices], 11)
+                >= 0.85
+            )
+            forward[indices[~passed]] = np.nan
+    return forward
+
+
 def _refine(reference, image, source, target, ratio, *, local_matches=None):
     if not len(source):
         return source, target
@@ -582,26 +764,45 @@ def _refine(reference, image, source, target, ratio, *, local_matches=None):
     # Include a border for peak interpolation and the half-pixel grid offset.
     radius = ceil(limit + 0.5) + 1
     grid = np.arange(2 * radius + 1)
-    matched_source, matched_target = [], []
-    for seed, point in zip(source, target.reshape(-1, 2), strict=True):
-        key = (*seed, *point, ratio)
-        if local_matches is not None and key in local_matches:
-            match = local_matches[key]
+    points = target.reshape(-1, 2)
+    cache = local_matches if local_matches is not None else {}
+    keys = [(*seed, *point, ratio) for seed, point in zip(source, points, strict=True)]
+    missing = list(dict.fromkeys(key for key in keys if key not in cache))
+    # Bound temporary image patches independently of the ORB feature count.
+    for start in range(0, len(missing), 256):
+        chunk = missing[start : start + 256]
+        seeds = np.array([key[:2] for key in chunk])
+        reference_points = np.array([key[2:4] for key in chunk])
+        if len(chunk) <= 8:
+            matches = [
+                _refine_match(reference, image, seed, point, limit, radius, grid)
+                for seed, point in zip(seeds, reference_points, strict=True)
+            ]
         else:
-            match = _refine_match(reference, image, seed, point, limit, radius, grid)
-            if local_matches is not None:
-                local_matches[key] = match
-        if match is not None:
-            matched_source.append(match)
-            matched_target.append(point)
+            matches = _batch_refine_matches(
+                reference, image, seeds, reference_points, limit, radius, grid
+            )
+        for key, match in zip(chunk, matches, strict=True):
+            cache[key] = (
+                match if match is not None and np.isfinite(match).all() else None
+            )
+    accepted = [i for i, key in enumerate(keys) if cache[key] is not None]
     return (
-        np.float64(matched_source).reshape(-1, 2),
-        np.float64(matched_target).reshape(-1, 2),
+        np.float64([cache[keys[i]] for i in accepted]).reshape(-1, 2),
+        np.float64(points[accepted]).reshape(-1, 2),
     )
 
 
 def _distinct_points(source, target, minimum=12.0):
     """ORB scale levels must not put the same physical corner in fit and check."""
+    kernels = registration_kernels()
+    if kernels is not None:
+        selected = kernels.distinct_indices(
+            np.ascontiguousarray(source, dtype=np.float64),
+            np.ascontiguousarray(target, dtype=np.float64),
+            minimum,
+        )
+        return source[selected], target[selected]
     selected = []
     grids = ({}, {})
     for index in range(len(source)):
