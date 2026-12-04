@@ -37,6 +37,7 @@ class SlotCandidate:
     row_id: int | None = None
     rejection_code: str | None = None
     rejection_line_ids: tuple[int, ...] = ()
+    operator_guidance: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

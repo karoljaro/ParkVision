@@ -32,11 +32,20 @@ def propose_geometry(
     camera_id: CameraId,
     camera_name: str,
     revision: int = 1,
+    corridors_path: Path | None = None,
 ) -> tuple[int, int]:
     """Export an editable draft, diagnostic evidence, and a visual comparison."""
     reference = _read_reference(image_path)
     frame = Frame(camera_id, 0, datetime.now(UTC), reference.image)
-    result = OpenCVSlotDetector().analyze(frame)
+    corridors = ()
+    if corridors_path is not None:
+        from .detection.row_corridor import RowCorridor
+
+        document = json.loads(corridors_path.read_bytes())
+        if document.get("schema_version") != 1:
+            raise ValueError("Unsupported row-corridor schema")
+        corridors = tuple(RowCorridor(**row) for row in document["corridors"])
+    result = OpenCVSlotDetector().analyze(frame, corridors=corridors)
     return _export_geometry(
         reference,
         result,
@@ -119,6 +128,11 @@ def main() -> None:
         command.add_argument("--camera-id", type=CameraId, required=True)
         command.add_argument("--camera-name", required=True)
         command.add_argument("--revision", type=int, default=1)
+    propose.add_argument(
+        "--row-corridors",
+        type=Path,
+        help="Pinned physical rear/entrance boundaries for operator-assisted proposals",
+    )
     verified.add_argument("--camera-id", type=CameraId)
     verified.add_argument("--configuration", type=Path, required=True)
     args = parser.parse_args()
@@ -138,6 +152,11 @@ def main() -> None:
                 camera_id=args.camera_id,
                 camera_name=args.camera_name,
                 revision=args.revision,
+                **(
+                    {"corridors_path": args.row_corridors}
+                    if args.command == "propose"
+                    else {}
+                ),
             )
             print(
                 f"DRAFT: {found} proposed polygons, {unresolved} unresolved candidates"

@@ -61,13 +61,18 @@ class OpenCVSlotDetector(SlotDetector):
             if candidate.proposal is not None
         )
 
-    def analyze(self, frame: Frame) -> GeometryInitialization:
+    def analyze(self, frame: Frame, *, corridors=()) -> GeometryInitialization:
         """Retain the evidence needed to review detected and unresolved slots."""
         segments = self.extract_segments(frame)
         height, width = frame.image.shape[:2]
         scale = max(0.5, hypot(width, height) / 1440.0)
         fitted, sources, pairs = recover_marking_fragments(frame.image, segments, scale)
-        return self.assemble_evidence(frame, segments, fitted, sources, pairs)
+        result = self.assemble_evidence(frame, segments, fitted, sources, pairs)
+        if corridors:
+            from .row_corridor import complete_open_rows
+
+            result = complete_open_rows(result, frame, corridors)
+        return result
 
     def assemble_evidence(
         self,

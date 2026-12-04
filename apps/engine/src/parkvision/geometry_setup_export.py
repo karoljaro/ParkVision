@@ -139,6 +139,7 @@ def _export_geometry(
         records.append(
             {
                 "candidate_id": candidate_id,
+                "operator_guidance": candidate.operator_guidance,
                 "status": candidate.status,
                 "slot_id": slot_id,
                 "polygon": pixels,
