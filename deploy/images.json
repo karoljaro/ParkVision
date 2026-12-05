@@ -1,0 +1,6 @@
+{
+  "platform": "linux/amd64",
+  "database": "docker.io/postgis/postgis:18-3.7@sha256:ec3880869c4bfcb3d395ccd36093e7105d8af7f0508b7fe162683aaafb97083e",
+  "sdk": "mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:ea6d09bb67f2edf18b69a5e94c74f510ef8bf32ffd51cc43898945c7ef622a9c",
+  "runtime": "mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute@sha256:3723d866fb35d0169bb7725184bd20cffe7dc90f0a20c24669db0086b53fbabc"
+}

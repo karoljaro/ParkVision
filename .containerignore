@@ -1,0 +1,9 @@
+**
+!global.json
+!Directory.*.props
+!NuGet.Config
+!apps/
+!apps/api/
+!apps/api/**
+apps/api/bin
+apps/api/obj

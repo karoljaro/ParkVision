@@ -1,0 +1,42 @@
+name: parkvision-local
+services:
+  db:
+    image: docker.io/postgis/postgis:18-3.7@sha256:ec3880869c4bfcb3d395ccd36093e7105d8af7f0508b7fe162683aaafb97083e
+    environment:
+      POSTGRES_DB: parkvision
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?local password required}
+    ports: ["127.0.0.1:${PARKVISION_DB_PORT:-55440}:5432"]
+    volumes: ["db-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d parkvision"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    image: localhost/parkvision-local-api:0.4-package1
+    build:
+      context: ../..
+      dockerfile: apps/api/Containerfile
+    command: ["--migrate", "true"]
+    environment:
+      ConnectionStrings__Catalog: "Host=db;Database=parkvision;Username=postgres;Password=${POSTGRES_PASSWORD}"
+    depends_on:
+      db: {condition: service_healthy}
+    profiles: [tools]
+  api:
+    image: localhost/parkvision-local-api:0.4-package1
+    build:
+      context: ../..
+      dockerfile: apps/api/Containerfile
+    environment:
+      ConnectionStrings__Catalog: "Host=db;Database=parkvision;Username=parkvision_public;Password=${PARKVISION_PUBLIC_PASSWORD:?local public-role password required}"
+      Catalog__Audience: ${PARKVISION_AUDIENCE:-live}
+      Catalog__DataProtectionPath: /home/app/keys
+    ports: ["127.0.0.1:${PARKVISION_API_PORT:-5186}:8080"]
+    volumes: ["api-keys:/home/app/keys"]
+    depends_on:
+      db: {condition: service_healthy}
+volumes:
+  db-data:
+  api-keys:

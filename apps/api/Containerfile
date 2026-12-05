@@ -1,0 +1,14 @@
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:ea6d09bb67f2edf18b69a5e94c74f510ef8bf32ffd51cc43898945c7ef622a9c AS build
+WORKDIR /src
+COPY global.json Directory.*.props NuGet.Config ./
+COPY apps/api/ apps/api/
+RUN dotnet restore apps/api/ParkVision.Api.csproj --locked-mode
+RUN dotnet publish apps/api/ParkVision.Api.csproj -c Release --no-restore -o /app
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute@sha256:3723d866fb35d0169bb7725184bd20cffe7dc90f0a20c24669db0086b53fbabc
+WORKDIR /app
+COPY --from=build /app .
+RUN mkdir -p /home/app/keys && chown $APP_UID:$APP_UID /home/app/keys
+USER $APP_UID
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "ParkVision.Api.dll"]
