@@ -1,0 +1,9 @@
+<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup>
+<PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0"/>
+<PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="11.0.0"/>
+<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0"/>
+<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0"/>
+<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1"/>
+<PackageVersion Include="xunit" Version="2.9.3"/>
+<PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4"/>
+</ItemGroup></Project>

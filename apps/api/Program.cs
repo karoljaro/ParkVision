@@ -1,0 +1,48 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http.Json;
+using System.Text.Json;
+using ParkVision.Api.Infrastructure;
+using ParkVision.Api.Modules.Catalog;
+using Microsoft.AspNetCore.DataProtection;
+using Npgsql;
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(o => { o.Limits.MaxRequestLineSize = 16 * 1024; o.Limits.MaxRequestBodySize = 6 * 1024 * 1024; });
+builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+builder.Services.AddDbContext<CatalogDb>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Catalog") ?? throw new InvalidOperationException("Set ConnectionStrings__Catalog."), x => x.UseNetTopologySuite()));
+builder.Services.AddOpenApi(ParkVision.Api.Contracts.OpenApiContract.Configure);
+builder.Services.AddSingleton<IProblemDetailsWriter, ApiProblemDetailsWriter>();
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
+{
+    var problem = context.ProblemDetails;
+    problem.Extensions["code"] = problem.Title?.Contains('_') == true ? problem.Title : problem.Status switch { 400 => "invalid_request", 404 => "not_found", 409 => "conflict", 503 => "service_unavailable", _ => "internal_error" };
+    problem.Extensions["trace_id"] = System.Diagnostics.Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+});
+builder.Services.AddSingleton(sp => { var audience = sp.GetRequiredService<IConfiguration>()["Catalog:Audience"] ?? "live"; return audience is "live" or "demonstration" ? new CatalogOptions(audience) : throw new InvalidOperationException("Unknown catalog audience."); });
+var protection = builder.Services.AddDataProtection().SetApplicationName("ParkVision.Catalog.v1");
+if (builder.Configuration["Catalog:DataProtectionPath"] is { } keyPath) protection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+var app = builder.Build();
+app.UseExceptionHandler();
+// Binding failures can return 400 before the endpoint handler executes.
+app.UseStatusCodePages(async context =>
+{
+    var http = context.HttpContext;
+    if (http.Response.StatusCode != StatusCodes.Status400BadRequest) return;
+    http.Response.ContentLength = null;
+    http.Response.Headers.CacheControl = "no-store";
+    await Results.Problem(statusCode: 400, title: "invalid_request").ExecuteAsync(http);
+});
+app.Use(async (http, next) => { try { await next(http); } catch (InvalidDataException) { await Results.Problem(statusCode: 400, title: "invalid_request").ExecuteAsync(http); } catch (NpgsqlException) { await Results.Problem(statusCode: 503, title: "database_unavailable").ExecuteAsync(http); } });
+app.MapCatalog();
+app.MapOpenApi();
+app.MapGet("/health/live", () => TypedResults.Ok(new HealthStatus("healthy"))).WithName("liveness");
+app.MapGet("/health/ready", async (CatalogDb db, CancellationToken ct) => { try { return await db.Database.CanConnectAsync(ct) && !(await db.Database.GetPendingMigrationsAsync(ct)).Any() ? Results.Ok(new HealthStatus("healthy")) : Results.Problem(statusCode: 503); } catch { return Results.Problem(statusCode: 503); } }).WithName("readiness").Produces<HealthStatus>().ProducesProblem(503);
+if (args.Contains("--migrate")) { await using var scope = app.Services.CreateAsyncScope(); await scope.ServiceProvider.GetRequiredService<CatalogDb>().Database.MigrateAsync(); return; }
+if (args.Contains("--import-map"))
+{
+    var map = builder.Configuration["map"] ?? throw new InvalidOperationException("--map file required."); var settings = builder.Configuration["settings"] ?? throw new InvalidOperationException("--settings file required.");
+    if (new FileInfo(map).Length > 8388608 || new FileInfo(settings).Length > 65536) throw new InvalidDataException("Import input exceeds limits.");
+    await using var scope = app.Services.CreateAsyncScope(); Console.WriteLine(await MapImporter.Import(scope.ServiceProvider.GetRequiredService<CatalogDb>(), await File.ReadAllBytesAsync(map), await File.ReadAllBytesAsync(settings))); return;
+}
+app.Run();
+public sealed record HealthStatus(string Status);
+public partial class Program;
