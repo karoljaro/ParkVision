@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "kind": "parkvision_spatial_map",
+  "id": "synthetic-geographic",
+  "revision": 1,
+  "parkings": [
+    {
+      "id": "geo-east",
+      "name": "Geographic synthetic geo-east"
+    },
+    {
+      "id": "geo-west",
+      "name": "Geographic synthetic geo-west"
+    },
+    {
+      "id": "geo-hidden",
+      "name": "Geographic synthetic geo-hidden"
+    }
+  ],
+  "frames": [
+    {
+      "id": "geo-east-frame",
+      "kind": "geographic",
+      "units": "degree",
+      "axes": "longitude_latitude",
+      "reference": "EPSG:4326"
+    },
+    {
+      "id": "geo-west-frame",
+      "kind": "geographic",
+      "units": "degree",
+      "axes": "longitude_latitude",
+      "reference": "EPSG:4326"
+    },
+    {
+      "id": "geo-hidden-frame",
+      "kind": "geographic",
+      "units": "degree",
+      "axes": "longitude_latitude",
+      "reference": "EPSG:4326"
+    }
+  ],
+  "areas": [
+    {
+      "id": "geo-east-area",
+      "parking_id": "geo-east",
+      "frame_id": "geo-east-frame",
+      "name": "Synthetic geographic area",
+      "level": null
+    },
+    {
+      "id": "geo-west-area",
+      "parking_id": "geo-west",
+      "frame_id": "geo-west-frame",
+      "name": "Synthetic geographic area",
+      "level": null
+    },
+    {
+      "id": "geo-hidden-area",
+      "parking_id": "geo-hidden",
+      "frame_id": "geo-hidden-frame",
+      "name": "Synthetic geographic area",
+      "level": null
+    }
+  ],
+  "slots": [
+    {
+      "parking_id": "geo-east",
+      "id": "slot",
+      "label": null
+    },
+    {
+      "parking_id": "geo-west",
+      "id": "slot",
+      "label": null
+    },
+    {
+      "parking_id": "geo-hidden",
+      "id": "slot",
+      "label": null
+    }
+  ],
+  "features": [
+    {
+      "id": "geo-east-polygon",
+      "area_id": "geo-east-area",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          179,
+          1
+        ],
+        [
+          179,
+          1.001
+        ],
+        [
+          179.001,
+          1.001
+        ],
+        [
+          179.001,
+          1
+        ]
+      ],
+      "slot_id": "slot",
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-east-line",
+      "area_id": "geo-east-area",
+      "kind": "lane",
+      "shape": "LineString",
+      "coordinates": [
+        [
+          179,
+          1
+        ],
+        [
+          179.0001,
+          1.0001
+        ],
+        [
+          179.0002,
+          1.0001
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-east-entry",
+      "area_id": "geo-east-area",
+      "kind": "entrance",
+      "shape": "Point",
+      "coordinates": [
+        [
+          179,
+          1
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-east-exit",
+      "area_id": "geo-east-area",
+      "kind": "exit",
+      "shape": "Point",
+      "coordinates": [
+        [
+          179,
+          1.001
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-west-polygon",
+      "area_id": "geo-west-area",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          -179,
+          1
+        ],
+        [
+          -179,
+          1.001
+        ],
+        [
+          -178.999,
+          1.001
+        ],
+        [
+          -178.999,
+          1
+        ]
+      ],
+      "slot_id": "slot",
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-west-line",
+      "area_id": "geo-west-area",
+      "kind": "lane",
+      "shape": "LineString",
+      "coordinates": [
+        [
+          -179,
+          1
+        ],
+        [
+          -178.9999,
+          1.0001
+        ],
+        [
+          -178.9998,
+          1.0001
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-west-entry",
+      "area_id": "geo-west-area",
+      "kind": "entrance",
+      "shape": "Point",
+      "coordinates": [
+        [
+          -179,
+          1
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-west-exit",
+      "area_id": "geo-west-area",
+      "kind": "exit",
+      "shape": "Point",
+      "coordinates": [
+        [
+          -179,
+          1.001
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-hidden-polygon",
+      "area_id": "geo-hidden-area",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          178,
+          1
+        ],
+        [
+          178,
+          1.001
+        ],
+        [
+          178.001,
+          1.001
+        ],
+        [
+          178.001,
+          1
+        ]
+      ],
+      "slot_id": "slot",
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-hidden-line",
+      "area_id": "geo-hidden-area",
+      "kind": "lane",
+      "shape": "LineString",
+      "coordinates": [
+        [
+          178,
+          1
+        ],
+        [
+          178.0001,
+          1.0001
+        ],
+        [
+          178.0002,
+          1.0001
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-hidden-entry",
+      "area_id": "geo-hidden-area",
+      "kind": "entrance",
+      "shape": "Point",
+      "coordinates": [
+        [
+          178,
+          1
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "geo-hidden-exit",
+      "area_id": "geo-hidden-area",
+      "kind": "exit",
+      "shape": "Point",
+      "coordinates": [
+        [
+          178,
+          1.001
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "synthetic only",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    }
+  ],
+  "cameras": []
+}

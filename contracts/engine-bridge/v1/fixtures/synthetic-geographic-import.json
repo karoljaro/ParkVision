@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "audience": "demonstration",
+  "classification": "synthetic_fixture",
+  "parkings": [
+    {
+      "parking_id": "geo-east",
+      "time_zone": "Etc/UTC",
+      "address": null,
+      "location": {
+        "longitude": 179,
+        "latitude": 1
+      },
+      "published": true
+    },
+    {
+      "parking_id": "geo-west",
+      "time_zone": "Etc/UTC",
+      "address": null,
+      "location": {
+        "longitude": -179,
+        "latitude": 1
+      },
+      "published": true
+    },
+    {
+      "parking_id": "geo-hidden",
+      "time_zone": "Etc/UTC",
+      "address": null,
+      "location": {
+        "longitude": 178,
+        "latitude": 1
+      },
+      "published": false
+    }
+  ],
+  "sectors": [],
+  "area_sectors": []
+}

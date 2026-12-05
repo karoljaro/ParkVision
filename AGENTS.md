@@ -1,0 +1,14 @@
+# Zasady pracy ParkVision
+
+- Źródła zaakceptowanego Engine v0.3.2 w `apps/engine` oraz istniejącego dashboardu/research pozostają oddzielnym release. Package 1 nie zmienia ich implementacji ani semantyki. Baseline `ed37a34eadc2c60d16aea2f5939b0d5d1fc48984`.
+- Aktualny zakres systemu: M0 i M1. Nie implementować ingest/SSE, sterowania agentem, Identity, OSRM, Angular ani Analytics bez nowego zadania. Nie tworzyć pustych modułów.
+- Źródła kontraktów: `docs/architecture/KONTRAKTY.md`, nadrzędne korekty w ADR 015, wykonany kontrakt `contracts/public/v1/openapi.json`. `contracts/design/openapi.json` opisuje także przyszłe etapy; obecność ścieżki nie oznacza implementacji.
+- Engine jest właścicielem kwalifikacji. Backend może tylko ograniczyć ważność; demonstration/replay/held nie stają się live. Unknown/gap nie są free. Zachować F01–F05/F01-R1 i R01–R04.
+- ID parking/kamera oraz parking/slot są złożone, case-sensitive, bez normalizacji Unicode. Ścieżki API używają tokenów ADR 015. Nie rozdzielać ID po slash.
+- Import zachowuje dokładne bajty i hash, nie odtwarza poligonów. Publiczna projekcja ma allowlistę pól i audience-scoped hash/ETag. Oryginał nigdy nie trafia do publicznego HTTP.
+- Testy persistence/GIS wymagają prawdziwego PostgreSQL/PostGIS, migracji i odczytowej roli aplikacji. Brak DB to błąd testu; bez SQLite i bez cichego skip.
+- SDK, NuGet, narzędzia, npm i obrazy mają piny i lockfile. Zmiany wersji wymagają restore/build/publish/test, migracji i aktualizacji dowodów. Nie używać preview ani legacy-peer-deps.
+- Nie dodawać nagrań, wag, modeli, środowisk, sekretów i dużych wyników badawczych. Logi i raporty wykonawcze zapisywać w nowym katalogu poza repozytorium.
+- Nie ustawiać operator approval/approved_by/approved_at na podstawie importu lub testu. Zachować źródłową deklarację osobno od uwierzytelnionej decyzji.
+- Przed pracą sprawdzić branch/HEAD/status i zachować cudze zmiany. Bez zmiany gałęzi, Git staging, commit, push, merge i PR, dopóki użytkownik nie zleci tego osobno.
+- Nie delegować pracy agentom automatycznie. Sprawdzenia krytyczne obejmują kontrakt, prywatność, bazę i spójność historycznej rewizji, z rozróżnieniem verified/partial/unverified.

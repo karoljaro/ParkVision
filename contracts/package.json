@@ -1,0 +1,18 @@
+{
+  "name": "parkvision-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript public/v1/openapi.json -o generated/public-v1.d.ts && openapi-typescript design/openapi.json -o generated/design-v1.d.ts",
+    "check": "npm --prefix check run check",
+    "validate": "node validate.mjs && node validate-examples.mjs",
+    "verify-http": "node verify-http.mjs"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "@apidevtools/swagger-parser": "13.1.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

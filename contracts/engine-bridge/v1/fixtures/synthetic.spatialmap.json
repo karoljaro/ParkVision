@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "kind": "parkvision_spatial_map",
+  "id": "synthetic/map Łódź %?",
+  "revision": 1,
+  "parkings": [
+    {
+      "id": "test/Łódź A #?%\\x",
+      "name": "Synthetic same name"
+    },
+    {
+      "id": "test/東京 B",
+      "name": "Synthetic same name"
+    }
+  ],
+  "frames": [
+    {
+      "id": "frame-0-0",
+      "kind": "geographic",
+      "units": "degree",
+      "axes": "longitude_latitude",
+      "reference": "EPSG:4326"
+    },
+    {
+      "id": "frame-0-1",
+      "kind": "metric",
+      "units": "metre",
+      "axes": "x_right_y_up",
+      "reference": "/private/reference.jpg?secret=do-not-leak"
+    },
+    {
+      "id": "frame-1-0",
+      "kind": "geographic",
+      "units": "degree",
+      "axes": "longitude_latitude",
+      "reference": "EPSG:4326"
+    },
+    {
+      "id": "frame-1-1",
+      "kind": "metric",
+      "units": "metre",
+      "axes": "x_right_y_up",
+      "reference": "/private/reference.jpg?secret=do-not-leak"
+    }
+  ],
+  "areas": [
+    {
+      "id": "area-0-0",
+      "parking_id": "test/Łódź A #?%\\x",
+      "frame_id": "frame-0-0",
+      "name": "area-0-0",
+      "level": "L0"
+    },
+    {
+      "id": "area-0-1",
+      "parking_id": "test/Łódź A #?%\\x",
+      "frame_id": "frame-0-1",
+      "name": "area-0-1",
+      "level": "L1"
+    },
+    {
+      "id": "area-1-0",
+      "parking_id": "test/東京 B",
+      "frame_id": "frame-1-0",
+      "name": "area-1-0",
+      "level": "L0"
+    },
+    {
+      "id": "area-1-1",
+      "parking_id": "test/東京 B",
+      "frame_id": "frame-1-1",
+      "name": "area-1-1",
+      "level": "L1"
+    }
+  ],
+  "slots": [
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "id": "shared/slot 0",
+      "label": null
+    },
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "id": "shared/slot 1",
+      "label": null
+    },
+    {
+      "parking_id": "test/東京 B",
+      "id": "shared/slot 0",
+      "label": null
+    },
+    {
+      "parking_id": "test/東京 B",
+      "id": "shared/slot 1",
+      "label": null
+    }
+  ],
+  "features": [
+    {
+      "id": "feature-0-0",
+      "area_id": "area-0-0",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          17,
+          51
+        ],
+        [
+          17.0001,
+          51
+        ],
+        [
+          17.0001,
+          51.0001
+        ],
+        [
+          17,
+          51.0001
+        ]
+      ],
+      "slot_id": "shared/slot 0",
+      "orientation_deg": 0,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "rtsp://private:password@camera/stream",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "feature-0-1",
+      "area_id": "area-0-1",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "slot_id": "shared/slot 1",
+      "orientation_deg": 0,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "rtsp://private:password@camera/stream",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "feature-1-0",
+      "area_id": "area-1-0",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          17,
+          51
+        ],
+        [
+          17.0001,
+          51
+        ],
+        [
+          17.0001,
+          51.0001
+        ],
+        [
+          17,
+          51.0001
+        ]
+      ],
+      "slot_id": "shared/slot 0",
+      "orientation_deg": 0,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "rtsp://private:password@camera/stream",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "feature-1-1",
+      "area_id": "area-1-1",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "slot_id": "shared/slot 1",
+      "orientation_deg": 0,
+      "provenance": {
+        "status": "inferred",
+        "method": "synthetic fixture",
+        "source": "rtsp://private:password@camera/stream",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "camera_id": "same/camera 🅿",
+      "area_ids": [
+        "area-0-0"
+      ],
+      "image_size": [
+        1920,
+        1080
+      ],
+      "configuration_revision": 1,
+      "configuration_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "projections": [
+        {
+          "slot_id": "shared/slot 0",
+          "polygon": [
+            [
+              0.1,
+              0.1
+            ],
+            [
+              0.2,
+              0.1
+            ],
+            [
+              0.2,
+              0.2
+            ],
+            [
+              0.1,
+              0.2
+            ]
+          ]
+        }
+      ],
+      "transforms": []
+    },
+    {
+      "parking_id": "test/東京 B",
+      "camera_id": "same/camera 🅿",
+      "area_ids": [
+        "area-1-0"
+      ],
+      "image_size": [
+        1920,
+        1080
+      ],
+      "configuration_revision": 1,
+      "configuration_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "projections": [
+        {
+          "slot_id": "shared/slot 0",
+          "polygon": [
+            [
+              0.1,
+              0.1
+            ],
+            [
+              0.2,
+              0.1
+            ],
+            [
+              0.2,
+              0.2
+            ],
+            [
+              0.1,
+              0.2
+            ]
+          ]
+        }
+      ],
+      "transforms": []
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:parkvision:engine-bridge:v1:publication",
+  "$ref": "#/$defs/BridgePublication",
+  "$defs": {
+    "BridgePublication": {
+      "type": "object",
+      "properties": {
+        "bridge_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "agent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parking_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deployment_generation": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_index": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "event_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_event": {
+          "$ref": "#/$defs/SourceEventMeta"
+        },
+        "map_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "map_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_base64": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "minLength": 4,
+          "maxLength": 5592408,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+        },
+        "history_gap": {
+          "type": "boolean"
+        },
+        "clock_uncertainty_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "forwarded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "installation_epoch": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "bridge_version",
+        "agent_id",
+        "parking_id",
+        "deployment_generation",
+        "run_id",
+        "event_index",
+        "event_type",
+        "source_event",
+        "map_id",
+        "map_revision",
+        "snapshot_sha256",
+        "snapshot_base64",
+        "history_gap",
+        "clock_uncertainty_ms",
+        "forwarded_at",
+        "installation_epoch"
+      ],
+      "additionalProperties": false,
+      "example": {
+        "bridge_version": 1,
+        "agent_id": "gpu-host-01",
+        "parking_id": "synthetic-parking",
+        "deployment_generation": "7",
+        "run_id": "b8c89c79e0d843de9cb7c1f31405f99b",
+        "event_index": "5",
+        "event_type": "observation",
+        "map_id": "independent-review-control",
+        "map_revision": 1,
+        "snapshot_sha256": "070c9ee7e9de8b6ac9f0983378b96a7d45200b80d0453094171629783122715e",
+        "snapshot_base64": "eyJzY2hlbWFfdmVyc2lvbiI6MSwibWFwX2lkIjoiaW5kZXBlbmRlbnQtcmV2aWV3LWNvbnRyb2wiLCJtYXBfcmV2aXNpb24iOjEsImNsb2NrX2RvbWFpbiI6Imhvc3RfdXRjIiwiYXNfb2YiOiIyMDI2LTEyLTA0VDE2OjIwOjI4LjI5MTg5MSswMDowMCIsInNsb3RzIjpbeyJwYXJraW5nX2lkIjoic3ludGhldGljLXBhcmtpbmciLCJzbG90X2lkIjoic2xvdC0wMSIsInN0YXRlIjoidW5rbm93biIsImNvbmZpcm1lZF9hdmFpbGFibGUiOmZhbHNlLCJ2YWxpZF91bnRpbCI6bnVsbCwiYXV0aG9yaXR5X2NhbWVyYV9pZCI6ImNhbWVyYS1yZXZpZXctYiIsImVzdGltYXRlIjpudWxsfSx7InBhcmtpbmdfaWQiOiJzeW50aGV0aWMtcGFya2luZyIsInNsb3RfaWQiOiJzbG90LTAyIiwic3RhdGUiOiJ1bmtub3duIiwiY29uZmlybWVkX2F2YWlsYWJsZSI6ZmFsc2UsInZhbGlkX3VudGlsIjpudWxsLCJhdXRob3JpdHlfY2FtZXJhX2lkIjoiY2FtZXJhLWVhc3QiLCJlc3RpbWF0ZSI6bnVsbH1dLCJjb25maXJtZWRfZnJlZSI6MCwia2luZCI6InBhcmt2aXNpb25fbXVsdGlfY2FtZXJhIiwicnVuX2lkIjoiYjhjODljNzllMGQ4NDNkZTljYjdjMWYzMTQwNWY5OWIiLCJtb2RlIjoicGFjZWQiLCJwdWJsaXNoZWRfYXQiOiIyMDI2LTEyLTA0VDE2OjIwOjI4LjI5MzczMCswMDowMCIsImNhbWVyYXMiOlt7InBhcmtpbmdfaWQiOiJzeW50aGV0aWMtcGFya2luZyIsImNhbWVyYV9pZCI6ImNhbWVyYS1lYXN0Iiwic2Vzc2lvbl9pZCI6Im11bHRpL2I4Yzg5Yzc5ZTBkODQzZGU5Y2I3YzFmMzE0MDVmOTliL2JlZDE0MTQ3YTQ0NDZlNDdjZTA3YzlmZWVlYjQ3ZGI5N2E0NGFlZDUyZGUwNWY1YmYwYmIwN2ZjNDM5MWMwYWUvMC9lMjA5ODQ5MTRhYTI0YzVmOWIxMWIxZTRhOGRmZTQ0MS8wIiwiaGVhbHRoIjoic3RyZWFtaW5nIiwidHJ1c3RfbW9kZSI6InF1YWxpZmllZCIsInByZWNpc2lvbiI6ImZwMzIiLCJiYWNrZW5kIjoiYWNwZHMtcmNubiIsInJlcXVlc3RlZF9kZXZpY2UiOiJjdWRhIiwiYXNzZXRzX3NoYTI1NiI6ImQyOGUxMGY4NmQ1OGNhOTlkYjBlMDdlNjllNDU4NDNkYjhiZTBmYTQ2MWQzNjgzNWMwMTE2NzBiNzE1ODA2OGEiLCJjb3VudHMiOnsiZGlzcGF0Y2hlZCI6MSwiY29tcGxldGVkIjoxLCJmYWlsZWQiOjAsImV4cGlyZWQiOjAsImRpc2NhcmRlZCI6MCwic3VjY2Vzc2Z1bF9pbmZlcmVuY2VzIjoxLCJpbmZlcmVuY2VfZXJyb3JzIjowLCJnYXRlZCI6MCwiZGVjb2RlZCI6MywiZHJvcHBlZCI6MCwic2tpcHBlZCI6MH0sImxhdGVuY3lfc2Vjb25kcyI6eyJwNTAiOjEuNzcxMzAyMjk2OTk5MjM4LCJwOTUiOjEuNzcxMzAyMjk2OTk5MjM4LCJwOTkiOjEuNzcxMzAyMjk2OTk5MjM4fSwic291cmNlX2Nsb2NrIjp7ImtpbmQiOiJwdHMiLCJzb3VyY2Vfb3JpZ2luX3B0cyI6MCwiY29vcmRpbmF0b3Jfb3JpZ2luIjoiMjAyNi0xMi0wNFQxNjoyMDoyNi40OTE5ODErMDA6MDAiLCJvZmZzZXRfc2Vjb25kcyI6MC4wfSwibGF0ZW5jeV9iYXNpcyI6ImRpc3BhdGNoX3RvX3Jlc3VsdCIsImxhdGVuY3lfd2luZG93X2NhcGFjaXR5Ijo0MDk2LCJsYXRlbmN5X3dpbmRvd19zYW1wbGVzIjoxLCJjb29yZGluYXRvcl9hZ2Vfc2Vjb25kcyI6eyJwNTAiOjEuNzk5OTEsInA5NSI6MS43OTk5MSwicDk5IjoxLjc5OTkxfSwiZnJhbWVfYnVmZmVyX2NhcGFjaXR5IjoxLCJkZWNvZGVyX2luX3Byb2dyZXNzX2NhcGFjaXR5IjoxLCJxdWV1ZWRfZnJhbWVzIjoxLCJpbmZsaWdodF9qb2JzIjowLCJtYXhpbXVtX2luZmxpZ2h0X2pvYnMiOjF9LHsicGFya2luZ19pZCI6InN5bnRoZXRpYy1wYXJraW5nIiwiY2FtZXJhX2lkIjoiY2FtZXJhLXJldmlldy1iIiwic2Vzc2lvbl9pZCI6Im11bHRpL2I4Yzg5Yzc5ZTBkODQzZGU5Y2I3YzFmMzE0MDVmOTliL2EzNWM1NTVkNDRkODJhMTNhOTBjNTNiOTJhMTc2M2EzMjJjNjkxMWYxYjViZWVmZjM1MjQ2ZTQ0MmQwY2MzYTUvMC84YzY3OGFkYjZjZGM0YTdhOWZiN2FiYzZhNmIzOTFjMS8wIiwiaGVhbHRoIjoic3RhcnRpbmciLCJ0cnVzdF9tb2RlIjoicXVhbGlmaWVkIiwicHJlY2lzaW9uIjoiZnAzMiIsImJhY2tlbmQiOiJhY3Bkcy1yY25uIiwicmVxdWVzdGVkX2RldmljZSI6ImN1ZGEiLCJhc3NldHNfc2hhMjU2IjoiZDI4ZTEwZjg2ZDU4Y2E5OWRiMGUwN2U2OWU0NTg0M2RiOGJlMGZhNDYxZDM2ODM1YzAxMTY3MGI3MTU4MDY4YSIsImNvdW50cyI6eyJkaXNwYXRjaGVkIjoxLCJjb21wbGV0ZWQiOjAsImZhaWxlZCI6MCwiZXhwaXJlZCI6MCwiZGlzY2FyZGVkIjowLCJzdWNjZXNzZnVsX2luZmVyZW5jZXMiOjAsImluZmVyZW5jZV9lcnJvcnMiOjAsImdhdGVkIjowLCJkZWNvZGVkIjozLCJkcm9wcGVkIjowLCJza2lwcGVkIjowfSwibGF0ZW5jeV9zZWNvbmRzIjp7InA1MCI6bnVsbCwicDk1IjpudWxsLCJwOTkiOm51bGx9LCJzb3VyY2VfY2xvY2siOnsia2luZCI6InB0cyIsInNvdXJjZV9vcmlnaW5fcHRzIjozLCJjb29yZGluYXRvcl9vcmlnaW4iOiIyMDI2LTEyLTA0VDE2OjIwOjI2LjQ5MTk4MSswMDowMCIsIm9mZnNldF9zZWNvbmRzIjowLjB9LCJsYXRlbmN5X2Jhc2lzIjoiZGlzcGF0Y2hfdG9fcmVzdWx0IiwibGF0ZW5jeV93aW5kb3dfY2FwYWNpdHkiOjQwOTYsImxhdGVuY3lfd2luZG93X3NhbXBsZXMiOjAsImNvb3JkaW5hdG9yX2FnZV9zZWNvbmRzIjp7InA1MCI6bnVsbCwicDk1IjpudWxsLCJwOTkiOm51bGx9LCJmcmFtZV9idWZmZXJfY2FwYWNpdHkiOjEsImRlY29kZXJfaW5fcHJvZ3Jlc3NfY2FwYWNpdHkiOjEsInF1ZXVlZF9mcmFtZXMiOjEsImluZmxpZ2h0X2pvYnMiOjEsIm1heGltdW1faW5mbGlnaHRfam9icyI6MX1dfQo=",
+        "history_gap": false,
+        "clock_uncertainty_ms": 100,
+        "forwarded_at": "2026-12-04T16:20:28.293730+00:00",
+        "source_event": {
+          "camera": {
+            "parking_id": "synthetic-parking",
+            "camera_id": "camera-east"
+          },
+          "bundle_sequence": "0",
+          "source_sequence": "0"
+        },
+        "installation_epoch": "0ac1079e-4e56-4ff8-b633-8e973e3a749a"
+      },
+      "description": "Envelope example embeds an actual frozen controlled paced runtime snapshot from the independent v0.3.2 review; not a current field/live publication. Agent/lease values are illustrative. Whole request bytes are idempotency fingerprint, including all metadata. Max envelope 6291456 bytes; decoded snapshot 4194304 bytes. Unknown/ambiguous source identity rejects publication."
+    },
+    "SourceEventMeta": {
+      "type": "object",
+      "properties": {
+        "camera": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "parking_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "camera_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "parking_id",
+                "camera_id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bundle_sequence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_sequence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "camera",
+        "bundle_sequence",
+        "source_sequence"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

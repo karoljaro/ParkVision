@@ -1,0 +1,10 @@
+{
+  "name": "parkvision-typescript6-check",
+  "private": true,
+  "scripts": {
+    "check": "tsc -p ../tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "6.0.2"
+  }
+}

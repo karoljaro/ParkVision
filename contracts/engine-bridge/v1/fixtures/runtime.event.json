@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "event": "observation",
+  "event_index": 5,
+  "camera": [
+    "synthetic-parking",
+    "camera-east"
+  ],
+  "bundle_sequence": 0,
+  "source_pts_seconds": 0.0,
+  "source_sequence": 0,
+  "timing_seconds": {},
+  "frame_result": {
+    "configuration_revision": 1,
+    "configuration_sha256": "6010a26bdcef2955bf262cfc21d4c98bea2581f698d895d61bcc708a4c8c8bf4",
+    "trust_mode": "qualified",
+    "precision": "fp32",
+    "session_id": "multi/b8c89c79e0d843de9cb7c1f31405f99b/bed14147a4446e47ce07c9feeeb47db97a44aed52de05f5bf0bb07fc4391c0ae/0/e20984914aa24c5f9b11b1e4a8dfe441/0",
+    "source_id": "configured-source",
+    "image_sha256": "ae7456c2ed1c4e7bf6c44ba7ea3fe591ec46979c926df1d469965c879f7239c6",
+    "raw": {
+      "schema_version": 1,
+      "kind": "experimental_offline_occupancy",
+      "parking_id": "synthetic-parking",
+      "configuration_revision": 1,
+      "configuration_sha256": "6010a26bdcef2955bf262cfc21d4c98bea2581f698d895d61bcc708a4c8c8bf4",
+      "camera_id": "camera-east",
+      "source_session": "multi/b8c89c79e0d843de9cb7c1f31405f99b/bed14147a4446e47ce07c9feeeb47db97a44aed52de05f5bf0bb07fc4391c0ae/0/e20984914aa24c5f9b11b1e4a8dfe441/0",
+      "sequence": 0,
+      "captured_at": "2026-12-04T16:20:26.491981+00:00",
+      "evaluated_at": "2026-12-04T16:20:28.291891+00:00",
+      "evaluation_clock": "host_utc",
+      "max_age_seconds": 5.0,
+      "view_confirmed": true,
+      "image": {
+        "path": "configured-source",
+        "sha256": "ae7456c2ed1c4e7bf6c44ba7ea3fe591ec46979c926df1d469965c879f7239c6",
+        "width": 1280,
+        "height": 720
+      },
+      "status": "observed",
+      "error_detail": null,
+      "provenance": {
+        "baseline_id": "occupancy-offline-baseline-v1",
+        "models": {
+          "per_slot": {
+            "name": "ACPDS RCNN_128_square_gopro",
+            "sha256": "96901e9003a3710bba964e8cea7dc2cfa90d2c099ff102c98b3f02240748ce52"
+          },
+          "detector": {
+            "name": "Faster R-CNN ResNet-50 FPN v2 COCO_V1",
+            "sha256": "dd69338a24b8d7381807e247652bdc356325bcbaf1cd3e092e00e0a1a58706bf"
+          },
+          "pooler_sha256": "258c7e457b6c7edc55f4343e204603c4dfe7cccf06b0e2e69efdef25be0625f1",
+          "device": "cuda:0",
+          "device_selection": {
+            "requested": "cuda",
+            "selected": "cuda:0",
+            "reason": "cuda_probe_passed"
+          },
+          "component_devices": {
+            "per_slot": "cuda:0",
+            "detector": "cuda:0"
+          },
+          "torch": "2.14.1+cu126",
+          "torchvision": "0.29.1+cu126"
+        },
+        "selected_model": "acpds-rcnn"
+      },
+      "observations": [
+        {
+          "slot_id": "slot-02",
+          "state": "free",
+          "unknown_reason": null,
+          "confidence": null,
+          "p_occupied": 5.822718884640834e-17,
+          "detector_D": "unknown",
+          "detection_ids": [],
+          "visibility": "unassessed"
+        }
+      ],
+      "detections": []
+    },
+    "detections": [],
+    "temporal": {
+      "slot-02": {
+        "state": "unknown",
+        "status": "unknown",
+        "valid_until": null,
+        "diagnostic_only": false
+      }
+    }
+  },
+  "snapshot": {
+    "schema_version": 1,
+    "map_id": "independent-review-control",
+    "map_revision": 1,
+    "clock_domain": "host_utc",
+    "as_of": "2026-12-04T16:20:28.291891+00:00",
+    "slots": [
+      {
+        "parking_id": "synthetic-parking",
+        "slot_id": "slot-01",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "camera-review-b",
+        "estimate": null
+      },
+      {
+        "parking_id": "synthetic-parking",
+        "slot_id": "slot-02",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "camera-east",
+        "estimate": null
+      }
+    ],
+    "confirmed_free": 0,
+    "kind": "parkvision_multi_camera",
+    "run_id": "b8c89c79e0d843de9cb7c1f31405f99b",
+    "mode": "paced",
+    "published_at": "2026-12-04T16:20:28.293730+00:00",
+    "cameras": [
+      {
+        "parking_id": "synthetic-parking",
+        "camera_id": "camera-east",
+        "session_id": "multi/b8c89c79e0d843de9cb7c1f31405f99b/bed14147a4446e47ce07c9feeeb47db97a44aed52de05f5bf0bb07fc4391c0ae/0/e20984914aa24c5f9b11b1e4a8dfe441/0",
+        "health": "streaming",
+        "trust_mode": "qualified",
+        "precision": "fp32",
+        "backend": "acpds-rcnn",
+        "requested_device": "cuda",
+        "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+        "counts": {
+          "dispatched": 1,
+          "completed": 1,
+          "failed": 0,
+          "expired": 0,
+          "discarded": 0,
+          "successful_inferences": 1,
+          "inference_errors": 0,
+          "gated": 0,
+          "decoded": 3,
+          "dropped": 0,
+          "skipped": 0
+        },
+        "latency_seconds": {
+          "p50": 1.771302296999238,
+          "p95": 1.771302296999238,
+          "p99": 1.771302296999238
+        },
+        "source_clock": {
+          "kind": "pts",
+          "source_origin_pts": 0,
+          "coordinator_origin": "2026-12-04T16:20:26.491981+00:00",
+          "offset_seconds": 0.0
+        },
+        "latency_basis": "dispatch_to_result",
+        "latency_window_capacity": 4096,
+        "latency_window_samples": 1,
+        "coordinator_age_seconds": {
+          "p50": 1.79991,
+          "p95": 1.79991,
+          "p99": 1.79991
+        },
+        "frame_buffer_capacity": 1,
+        "decoder_in_progress_capacity": 1,
+        "queued_frames": 1,
+        "inflight_jobs": 0,
+        "maximum_inflight_jobs": 1
+      },
+      {
+        "parking_id": "synthetic-parking",
+        "camera_id": "camera-review-b",
+        "session_id": "multi/b8c89c79e0d843de9cb7c1f31405f99b/a35c555d44d82a13a90c53b92a1763a322c6911f1b5beeff35246e442d0cc3a5/0/8c678adb6cdc4a7a9fb7abc6a6b391c1/0",
+        "health": "starting",
+        "trust_mode": "qualified",
+        "precision": "fp32",
+        "backend": "acpds-rcnn",
+        "requested_device": "cuda",
+        "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+        "counts": {
+          "dispatched": 1,
+          "completed": 0,
+          "failed": 0,
+          "expired": 0,
+          "discarded": 0,
+          "successful_inferences": 0,
+          "inference_errors": 0,
+          "gated": 0,
+          "decoded": 3,
+          "dropped": 0,
+          "skipped": 0
+        },
+        "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "source_clock": {
+          "kind": "pts",
+          "source_origin_pts": 3,
+          "coordinator_origin": "2026-12-04T16:20:26.491981+00:00",
+          "offset_seconds": 0.0
+        },
+        "latency_basis": "dispatch_to_result",
+        "latency_window_capacity": 4096,
+        "latency_window_samples": 0,
+        "coordinator_age_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "frame_buffer_capacity": 1,
+        "decoder_in_progress_capacity": 1,
+        "queued_frames": 1,
+        "inflight_jobs": 1,
+        "maximum_inflight_jobs": 1
+      }
+    ]
+  }
+}

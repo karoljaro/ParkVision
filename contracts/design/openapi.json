@@ -1,0 +1,4641 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ParkVision v0.4 API draft",
+    "version": "1.0.0-draft",
+    "description": "Projekt kontraktów, nie działająca implementacja. Publiczne /api, prywatny ingest /internal oraz osobny host /agent. Normatywna semantyka w KONTRAKTY.md. Parking Analytics pozostaje przyszłym prywatnym modułem, bez API w tej dostawie. Package 1 contract hardening: ADR 015. Future endpoints are design only."
+  },
+  "servers": [
+    {
+      "url": "https://parkvision.example.invalid",
+      "description": "Przykładowy host API; /agent działa na osobnym prywatnym hoście."
+    }
+  ],
+  "security": [
+    {
+      "operatorCookie": []
+    }
+  ],
+  "paths": {
+    "/api/v1/parkings": {
+      "get": {
+        "tags": [
+          "CatalogEndpoints"
+        ],
+        "operationId": "listParkings",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "latitude",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "schema": {
+              "maximum": 50000,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkingPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parkings/{parkingId}": {
+      "get": {
+        "tags": [
+          "CatalogEndpoints"
+        ],
+        "operationId": "getParking",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/parkings": {
+      "post": {
+        "operationId": "createParking",
+        "summary": "Utwórz nieopublikowany parking; system admin",
+        "description": "",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parking"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkingCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}": {
+      "patch": {
+        "operationId": "updateParking",
+        "summary": "Zmień dane katalogowe/publikację; configure",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parking"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkingWrite"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getOperatorParking",
+        "summary": "Prywatny parking i wersja kolekcji konfiguracji",
+        "description": "Działa również dla nieopublikowanego parkingu. ETag jest precondition dla create camera/import draft/deploy/commands/grants.",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parking"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Wersja agregatu konfiguracji parkingu"
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parkings/{parkingId}/maps/{mapId}/revisions/{revision}": {
+      "get": {
+        "tags": [
+          "CatalogEndpoints"
+        ],
+        "operationId": "getParkingMap",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "mapId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMap"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parkings/{parkingId}/availability": {
+      "get": {
+        "operationId": "getAvailability",
+        "summary": "Pełny snapshot z exclusive TTL",
+        "description": "Cache-Control no-store. Mismatch mapy:409. Unknown bez działającego źródła:200.",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "expected_map_revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/parkings/{parkingId}/availability/stream": {
+      "get": {
+        "operationId": "streamAvailability",
+        "summary": "SSE z replay, reset i synchronizacją mapy",
+        "description": "Semantyka w KONTRAKTY.md §7. Last-Event-ID ma pierwszeństwo. Typy snapshot, availability_changed, map_changed, reset, heartbeat. Heartbeat bez odnowienia TTL.",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE UTF-8",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/routes": {
+      "post": {
+        "operationId": "planRoute",
+        "summary": "Dojazd do wjazdu i plan wewnętrzny",
+        "description": "Read-only obliczenie. Brak rezerwacji. Pozycja nie jest logowana/trwale przechowywana.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRequest"
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/cameras": {
+      "get": {
+        "operationId": "getCameraStates",
+        "summary": "Stan kamer; read_operations",
+        "description": "Parking scope wymagany.",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CameraState"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCamera",
+        "summary": "Dodaj kamerę; configure",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/drafts/{draftId}": {
+      "get": {
+        "operationId": "getDraft",
+        "summary": "Szkic i wersja do decyzji operatora",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Wersja szkicu dla approve/reject"
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/drafts": {
+      "post": {
+        "operationId": "importDraft",
+        "summary": "Import szkicu; configure",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/drafts/{draftId}/approve": {
+      "post": {
+        "operationId": "decideDraft",
+        "summary": "Decyzja operatora dla dokładnego hasha; approve",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/deployments": {
+      "post": {
+        "operationId": "activateDeployment",
+        "summary": "Aktywacja zatwierdzonego manifestu; operate",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/operations/{operationId}": {
+      "get": {
+        "operationId": "getOperation",
+        "summary": "Stan desired i observed wdrożenia",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "operationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/history": {
+      "get": {
+        "operationId": "getHistory",
+        "summary": "Historia zmian; history",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": ""
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/parkings/{parkingId}/commands": {
+      "post": {
+        "operationId": "commandRuntime",
+        "summary": "Start stop restart jednostki parkingu; operate",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{userId}/parking-grants/{parkingId}": {
+      "put": {
+        "operationId": "setParkingGrants",
+        "summary": "Zastąp zakres uprawnień użytkownika; system admin",
+        "description": "",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "operationId": "getCsrf",
+        "summary": "Token CSRF i cookie ochronne",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Csrf"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Logowanie operatora Identity",
+        "description": "",
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Unieważnienie bieżącej sesji",
+        "description": "",
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Token z /auth/csrf; również dla login/logout."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Bieżąca sesja i parking scope",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/engine/v1/publications": {
+      "post": {
+        "operationId": "ingestPublication",
+        "summary": "Pełna publikacja agenta, SHA256 i fencing",
+        "description": "Maksymalnie4MiB; klucz agent/parking/generation/run/index. Duplicate bez odnowienia terminu.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeAck"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgePublication"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agentMTLS": []
+          }
+        ]
+      }
+    },
+    "/internal/engine/v1/leases/{parkingId}/renew": {
+      "post": {
+        "operationId": "renewAgentLease",
+        "summary": "Odnowienie aktywnego przydziału, bez zmiany dowodu",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lease"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaseRenewRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agentMTLS": []
+          }
+        ]
+      }
+    },
+    "/agent/v1/status": {
+      "get": {
+        "operationId": "agentStatus",
+        "summary": "Stan jednostki agenta",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parking_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "backendMTLS": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "https://engine-agent.internal.invalid"
+        }
+      ]
+    },
+    "/agent/v1/deployments/{parkingId}": {
+      "put": {
+        "operationId": "reconcileAgent",
+        "summary": "Desired generation i piny manifestu",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "maxLength": 855
+            },
+            "description": "Canonical ~base64url(UTF-8 original domain ID), without padding; see ADR 015. Responses contain original IDs."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reconcile"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "backendMTLS": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "https://engine-agent.internal.invalid"
+        }
+      ]
+    },
+    "/agent/v1/routes/internal": {
+      "post": {
+        "operationId": "queryInternalRoute",
+        "summary": "Fasada istniejącej biblioteki Python",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InternalQuery"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "backendMTLS": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "https://engine-agent.internal.invalid"
+        }
+      ]
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "healthLive",
+        "summary": "Health procesu lub readiness DB/schematu",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "healthReady",
+        "summary": "Health procesu lub readiness DB/schematu",
+        "description": "",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem; kody i semantyka w KONTRAKTY.md",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/parkings/{parkingId}/maps/{mapId}/revisions/{revision}/geojson": {
+      "get": {
+        "tags": [
+          "CatalogEndpoints"
+        ],
+        "operationId": "getParkingGeoJson",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "mapId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "operatorCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-parkvision"
+      },
+      "agentMTLS": {
+        "type": "mutualTLS",
+        "description": "Certyfikat agenta ograniczony do przypisanych parkingów i ingest/lease."
+      },
+      "backendMTLS": {
+        "type": "mutualTLS",
+        "description": "Osobna tożsamość backendu z prawem sterowania i zapytań do agenta; agent nie nadaje sobie tych praw."
+      }
+    },
+    "schemas": {
+      "MapRef": {
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StreamRef": {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Opaque server-issued cursor. Copy verbatim; never reconstruct from epoch/sequence."
+          }
+        },
+        "required": [
+          "epoch",
+          "sequence",
+          "cursor"
+        ],
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "trace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "trace_id"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "type": "urn:parkvision:problem:map-revision-mismatch",
+          "title": "Mapa i dostępność mają różne rewizje",
+          "status": 409,
+          "code": "map_revision_mismatch",
+          "trace_id": "trace-example-01"
+        }
+      },
+      "DemonstrationEstimate": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "free",
+              "occupied",
+              "unknown"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "held"
+            ]
+          },
+          "trust_mode": {
+            "type": "string",
+            "const": "demonstration"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remaining_ttl_ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "state",
+          "status",
+          "trust_mode",
+          "valid_until",
+          "remaining_ttl_ms"
+        ],
+        "additionalProperties": false
+      },
+      "SlotState": {
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "free",
+              "occupied",
+              "unknown",
+              "stale"
+            ]
+          },
+          "qualified": {
+            "type": "boolean"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remaining_ttl_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemonstrationEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "parking_id",
+          "slot_id",
+          "state",
+          "qualified",
+          "valid_until",
+          "remaining_ttl_ms",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "Free/occupied in primary state require qualified=true and valid TTL. Demonstration remains only in estimate and never increments qualified free/occupied counts."
+      },
+      "Counts": {
+        "type": "object",
+        "properties": {
+          "free": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "occupied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stale": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "free",
+          "occupied",
+          "unknown",
+          "stale"
+        ],
+        "additionalProperties": false
+      },
+      "Coverage": {
+        "required": [
+          "total_slots",
+          "configured_slots",
+          "fresh_qualified_slots"
+        ],
+        "type": "object",
+        "properties": {
+          "total_slots": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "configured_slots": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fresh_qualified_slots": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "stream": {
+            "$ref": "#/components/schemas/StreamRef"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "live_qualified",
+              "demonstration",
+              "unavailable"
+            ]
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotState"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "parking_id",
+          "map",
+          "stream",
+          "server_time",
+          "quality",
+          "coverage",
+          "counts",
+          "slots"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "schema_version": 1,
+          "parking_id": "parking-a",
+          "map": {
+            "id": "map-a",
+            "revision": 3
+          },
+          "stream": {
+            "epoch": "epoch-9",
+            "sequence": "120",
+            "cursor": "opaque-example-cursor"
+          },
+          "server_time": "2026-12-04T17:00:00.250Z",
+          "quality": "live_qualified",
+          "coverage": {
+            "total_slots": 3,
+            "configured_slots": 2,
+            "fresh_qualified_slots": 1
+          },
+          "counts": {
+            "free": 1,
+            "occupied": 0,
+            "unknown": 1,
+            "stale": 1
+          },
+          "slots": [
+            {
+              "parking_id": "parking-a",
+              "slot_id": "s1",
+              "state": "free",
+              "qualified": true,
+              "valid_until": "2026-12-04T17:00:04.900Z",
+              "remaining_ttl_ms": 4650,
+              "reason": null
+            },
+            {
+              "parking_id": "parking-a",
+              "slot_id": "s2",
+              "state": "stale",
+              "qualified": false,
+              "valid_until": null,
+              "remaining_ttl_ms": 0,
+              "reason": "source_expired"
+            },
+            {
+              "parking_id": "parking-a",
+              "slot_id": "s3",
+              "state": "unknown",
+              "qualified": false,
+              "valid_until": null,
+              "remaining_ttl_ms": 0,
+              "reason": "no_coverage"
+            }
+          ]
+        }
+      },
+      "AvailabilityDelta": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stream": {
+            "$ref": "#/components/schemas/StreamRef"
+          },
+          "previous_sequence": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotState"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "parking_id",
+          "stream",
+          "previous_sequence",
+          "map",
+          "server_time",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "Location": {
+        "required": [
+          "longitude",
+          "latitude"
+        ],
+        "type": "object",
+        "properties": {
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "Entrance": {
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "area_id",
+          "location"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": "string"
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          }
+        }
+      },
+      "Parking": {
+        "required": [
+          "id",
+          "name",
+          "time_zone",
+          "address",
+          "location",
+          "distance_m",
+          "map",
+          "coverage",
+          "entrances",
+          "resource_version",
+          "quality",
+          "map_url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          },
+          "distance_m": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "map": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MapRef"
+              }
+            ]
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "entrances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entrance"
+            }
+          },
+          "resource_version": {
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "demonstration",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "map_url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ParkingPage": {
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParkingDto"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ParkingWrite": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_public": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "ParkingCreate": {
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "parking_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "Frame": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "schematic",
+              "metric",
+              "geographic"
+            ]
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "pixel",
+              "local_unit",
+              "metre",
+              "degree"
+            ]
+          },
+          "axes": {
+            "type": "string",
+            "enum": [
+              "x_right_y_down",
+              "x_right_y_up",
+              "longitude_latitude"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "units",
+          "axes",
+          "reference"
+        ],
+        "additionalProperties": false
+      },
+      "Area": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "frame_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sector_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "parking_id",
+          "frame_id",
+          "name",
+          "level"
+        ],
+        "additionalProperties": false
+      },
+      "Provenance": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "detected",
+              "inferred",
+              "operator_approved"
+            ]
+          },
+          "method": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extrapolated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "method",
+          "source",
+          "confidence",
+          "approval_ref",
+          "extrapolated"
+        ],
+        "additionalProperties": false
+      },
+      "Feature": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "area_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "Polygon",
+              "LineString",
+              "Point"
+            ]
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orientation_deg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          }
+        },
+        "required": [
+          "id",
+          "parking_id",
+          "area_id",
+          "kind",
+          "shape",
+          "coordinates",
+          "slot_id",
+          "orientation_deg",
+          "provenance"
+        ],
+        "additionalProperties": false
+      },
+      "PublicMap": {
+        "required": [
+          "schema_version",
+          "kind",
+          "source_schema_version",
+          "representation_version",
+          "map",
+          "source_sha256",
+          "parking_id",
+          "audience",
+          "frames",
+          "areas",
+          "slots",
+          "features",
+          "representation_sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "maximum": 1,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "const": "parkvision_public_spatial_map",
+            "type": "string"
+          },
+          "source_schema_version": {
+            "maximum": 1,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "representation_version": {
+            "maximum": 1,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "source_sha256": {
+            "type": "string"
+          },
+          "parking_id": {
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "live",
+              "demonstration"
+            ],
+            "type": "string"
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicFrame"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicArea"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSlot"
+            }
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicFeature"
+            }
+          },
+          "representation_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        }
+      },
+      "Origin": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "geographic",
+              "internal_node"
+            ]
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "Geographic requires longitude/latitude; internal_node requires node_id. No inferred indoor GPS."
+      },
+      "RouteTarget": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "available",
+              "slot"
+            ]
+          },
+          "slot_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "RouteRequest": {
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "entrance_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "internal_start_node_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "$ref": "#/components/schemas/RouteTarget"
+          },
+          "expected_map": {
+            "$ref": "#/components/schemas/MapRef"
+          }
+        },
+        "required": [
+          "parking_id",
+          "origin",
+          "target",
+          "expected_map"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "parking_id": "parking-a",
+          "origin": {
+            "kind": "geographic",
+            "longitude": 17.04,
+            "latitude": 51.1
+          },
+          "entrance_id": "entry-east",
+          "internal_start_node_id": "entry-east-node",
+          "target": {
+            "kind": "available"
+          },
+          "expected_map": {
+            "id": "map-a",
+            "revision": 3
+          }
+        }
+      },
+      "RoadResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "route",
+              "not_requested",
+              "no_road_route",
+              "entrance_unavailable",
+              "origin_outside_region",
+              "provider_unavailable"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "dataset_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "geometry": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "LineString"
+              },
+              "coordinates": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 2
+              }
+            },
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "additionalProperties": false
+          },
+          "distance_m": {
+            "type": "number",
+            "minimum": 0
+          },
+          "duration_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "entrance_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "snapped_entrance": {
+            "$ref": "#/components/schemas/Location"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "InternalResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "route",
+              "not_requested",
+              "no_available_slot",
+              "no_internal_route",
+              "availability_changed",
+              "provider_unavailable"
+            ]
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "graph_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "graph_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "closure_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0
+          },
+          "weight_units": {
+            "type": "string",
+            "enum": [
+              "relative",
+              "metre",
+              "second"
+            ]
+          },
+          "demonstration": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RouteResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "route",
+              "partial",
+              "no_available_slot",
+              "no_internal_route",
+              "no_road_route",
+              "entrance_unavailable",
+              "origin_outside_region",
+              "availability_changed"
+            ]
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "availability_cursor": {
+            "$ref": "#/components/schemas/StreamRef"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "parking_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "slot_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "parking_id",
+                  "slot_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reservation": {
+            "type": "boolean",
+            "const": false
+          },
+          "road": {
+            "$ref": "#/components/schemas/RoadResult"
+          },
+          "internal": {
+            "$ref": "#/components/schemas/InternalResult"
+          }
+        },
+        "required": [
+          "status",
+          "parking_id",
+          "map",
+          "availability_cursor",
+          "target",
+          "valid_until",
+          "reservation",
+          "road",
+          "internal"
+        ],
+        "additionalProperties": false
+      },
+      "CameraState": {
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "camera_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "health": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "trust_mode": {
+            "type": "string",
+            "enum": [
+              "qualified",
+              "demonstration"
+            ]
+          },
+          "last_publication_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "parking_id",
+          "camera_id",
+          "name",
+          "health",
+          "run_id",
+          "session_id",
+          "generation",
+          "trust_mode",
+          "last_publication_at",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "CameraCreate": {
+        "type": "object",
+        "properties": {
+          "camera_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "rtsp",
+              "video"
+            ]
+          },
+          "source_secret_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "camera_id",
+          "name",
+          "source_kind",
+          "source_secret_ref",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "ArtifactPin": {
+        "type": "object",
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "DraftCreate": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "spatial_map",
+              "camera_configuration",
+              "route_graph"
+            ]
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/ArtifactPin"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "artifact"
+        ],
+        "additionalProperties": false
+      },
+      "Draft": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/ArtifactPin"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "approved",
+              "rejected"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "parking_id",
+          "version",
+          "kind",
+          "artifact",
+          "status",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "ApprovalRequest": {
+        "type": "object",
+        "properties": {
+          "expected_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expected_sha256",
+          "decision",
+          "comment"
+        ],
+        "additionalProperties": false
+      },
+      "Approval": {
+        "type": "object",
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "draft_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ]
+          },
+          "actor_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "approval_id",
+          "draft_id",
+          "sha256",
+          "decision",
+          "actor_id",
+          "decided_at"
+        ],
+        "additionalProperties": false
+      },
+      "DeploymentRequest": {
+        "type": "object",
+        "properties": {
+          "approved_manifest": {
+            "$ref": "#/components/schemas/ArtifactPin"
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "desired_state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped"
+            ]
+          }
+        },
+        "required": [
+          "approved_manifest",
+          "map",
+          "desired_state"
+        ],
+        "additionalProperties": false
+      },
+      "Command": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stop",
+              "restart"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "action",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "Operation": {
+        "type": "object",
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "applying",
+              "active",
+              "failed",
+              "superseded"
+            ]
+          },
+          "deployment_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "observed_generation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "installation_epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "operation_id",
+          "parking_id",
+          "state",
+          "deployment_generation",
+          "observed_generation",
+          "run_id",
+          "error_code",
+          "installation_epoch"
+        ],
+        "additionalProperties": false
+      },
+      "HistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cursor": {
+                  "$ref": "#/components/schemas/StreamRef"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "event": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "map": {
+                  "$ref": "#/components/schemas/MapRef"
+                },
+                "changes": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlotState"
+                  }
+                }
+              },
+              "required": [
+                "cursor",
+                "at",
+                "event",
+                "map",
+                "changes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "GrantRequest": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read_operations",
+                "configure",
+                "approve",
+                "operate",
+                "history"
+              ]
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "writeOnly": true
+          },
+          "mfa_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "system_admin": {
+            "type": "boolean"
+          },
+          "parking_grants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "parking_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "parking_id",
+                "permissions"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "system_admin",
+          "parking_grants"
+        ],
+        "additionalProperties": false
+      },
+      "Csrf": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "SourceEventMeta": {
+        "type": "object",
+        "properties": {
+          "camera": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "parking_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "camera_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "parking_id",
+                  "camera_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bundle_sequence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_sequence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "camera",
+          "bundle_sequence",
+          "source_sequence"
+        ],
+        "additionalProperties": false
+      },
+      "BridgePublication": {
+        "type": "object",
+        "properties": {
+          "bridge_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deployment_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "event_index": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "event_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_event": {
+            "$ref": "#/components/schemas/SourceEventMeta"
+          },
+          "map_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "snapshot_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "snapshot_base64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "minLength": 4,
+            "maxLength": 5592408,
+            "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+          },
+          "history_gap": {
+            "type": "boolean"
+          },
+          "clock_uncertainty_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "forwarded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "installation_epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "bridge_version",
+          "agent_id",
+          "parking_id",
+          "deployment_generation",
+          "run_id",
+          "event_index",
+          "event_type",
+          "source_event",
+          "map_id",
+          "map_revision",
+          "snapshot_sha256",
+          "snapshot_base64",
+          "history_gap",
+          "clock_uncertainty_ms",
+          "forwarded_at",
+          "installation_epoch"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "bridge_version": 1,
+          "agent_id": "gpu-host-01",
+          "parking_id": "synthetic-parking",
+          "deployment_generation": "7",
+          "run_id": "b8c89c79e0d843de9cb7c1f31405f99b",
+          "event_index": "5",
+          "event_type": "observation",
+          "map_id": "independent-review-control",
+          "map_revision": 1,
+          "snapshot_sha256": "070c9ee7e9de8b6ac9f0983378b96a7d45200b80d0453094171629783122715e",
+          "snapshot_base64": "eyJzY2hlbWFfdmVyc2lvbiI6MSwibWFwX2lkIjoiaW5kZXBlbmRlbnQtcmV2aWV3LWNvbnRyb2wiLCJtYXBfcmV2aXNpb24iOjEsImNsb2NrX2RvbWFpbiI6Imhvc3RfdXRjIiwiYXNfb2YiOiIyMDI2LTEyLTA0VDE2OjIwOjI4LjI5MTg5MSswMDowMCIsInNsb3RzIjpbeyJwYXJraW5nX2lkIjoic3ludGhldGljLXBhcmtpbmciLCJzbG90X2lkIjoic2xvdC0wMSIsInN0YXRlIjoidW5rbm93biIsImNvbmZpcm1lZF9hdmFpbGFibGUiOmZhbHNlLCJ2YWxpZF91bnRpbCI6bnVsbCwiYXV0aG9yaXR5X2NhbWVyYV9pZCI6ImNhbWVyYS1yZXZpZXctYiIsImVzdGltYXRlIjpudWxsfSx7InBhcmtpbmdfaWQiOiJzeW50aGV0aWMtcGFya2luZyIsInNsb3RfaWQiOiJzbG90LTAyIiwic3RhdGUiOiJ1bmtub3duIiwiY29uZmlybWVkX2F2YWlsYWJsZSI6ZmFsc2UsInZhbGlkX3VudGlsIjpudWxsLCJhdXRob3JpdHlfY2FtZXJhX2lkIjoiY2FtZXJhLWVhc3QiLCJlc3RpbWF0ZSI6bnVsbH1dLCJjb25maXJtZWRfZnJlZSI6MCwia2luZCI6InBhcmt2aXNpb25fbXVsdGlfY2FtZXJhIiwicnVuX2lkIjoiYjhjODljNzllMGQ4NDNkZTljYjdjMWYzMTQwNWY5OWIiLCJtb2RlIjoicGFjZWQiLCJwdWJsaXNoZWRfYXQiOiIyMDI2LTEyLTA0VDE2OjIwOjI4LjI5MzczMCswMDowMCIsImNhbWVyYXMiOlt7InBhcmtpbmdfaWQiOiJzeW50aGV0aWMtcGFya2luZyIsImNhbWVyYV9pZCI6ImNhbWVyYS1lYXN0Iiwic2Vzc2lvbl9pZCI6Im11bHRpL2I4Yzg5Yzc5ZTBkODQzZGU5Y2I3YzFmMzE0MDVmOTliL2JlZDE0MTQ3YTQ0NDZlNDdjZTA3YzlmZWVlYjQ3ZGI5N2E0NGFlZDUyZGUwNWY1YmYwYmIwN2ZjNDM5MWMwYWUvMC9lMjA5ODQ5MTRhYTI0YzVmOWIxMWIxZTRhOGRmZTQ0MS8wIiwiaGVhbHRoIjoic3RyZWFtaW5nIiwidHJ1c3RfbW9kZSI6InF1YWxpZmllZCIsInByZWNpc2lvbiI6ImZwMzIiLCJiYWNrZW5kIjoiYWNwZHMtcmNubiIsInJlcXVlc3RlZF9kZXZpY2UiOiJjdWRhIiwiYXNzZXRzX3NoYTI1NiI6ImQyOGUxMGY4NmQ1OGNhOTlkYjBlMDdlNjllNDU4NDNkYjhiZTBmYTQ2MWQzNjgzNWMwMTE2NzBiNzE1ODA2OGEiLCJjb3VudHMiOnsiZGlzcGF0Y2hlZCI6MSwiY29tcGxldGVkIjoxLCJmYWlsZWQiOjAsImV4cGlyZWQiOjAsImRpc2NhcmRlZCI6MCwic3VjY2Vzc2Z1bF9pbmZlcmVuY2VzIjoxLCJpbmZlcmVuY2VfZXJyb3JzIjowLCJnYXRlZCI6MCwiZGVjb2RlZCI6MywiZHJvcHBlZCI6MCwic2tpcHBlZCI6MH0sImxhdGVuY3lfc2Vjb25kcyI6eyJwNTAiOjEuNzcxMzAyMjk2OTk5MjM4LCJwOTUiOjEuNzcxMzAyMjk2OTk5MjM4LCJwOTkiOjEuNzcxMzAyMjk2OTk5MjM4fSwic291cmNlX2Nsb2NrIjp7ImtpbmQiOiJwdHMiLCJzb3VyY2Vfb3JpZ2luX3B0cyI6MCwiY29vcmRpbmF0b3Jfb3JpZ2luIjoiMjAyNi0xMi0wNFQxNjoyMDoyNi40OTE5ODErMDA6MDAiLCJvZmZzZXRfc2Vjb25kcyI6MC4wfSwibGF0ZW5jeV9iYXNpcyI6ImRpc3BhdGNoX3RvX3Jlc3VsdCIsImxhdGVuY3lfd2luZG93X2NhcGFjaXR5Ijo0MDk2LCJsYXRlbmN5X3dpbmRvd19zYW1wbGVzIjoxLCJjb29yZGluYXRvcl9hZ2Vfc2Vjb25kcyI6eyJwNTAiOjEuNzk5OTEsInA5NSI6MS43OTk5MSwicDk5IjoxLjc5OTkxfSwiZnJhbWVfYnVmZmVyX2NhcGFjaXR5IjoxLCJkZWNvZGVyX2luX3Byb2dyZXNzX2NhcGFjaXR5IjoxLCJxdWV1ZWRfZnJhbWVzIjoxLCJpbmZsaWdodF9qb2JzIjowLCJtYXhpbXVtX2luZmxpZ2h0X2pvYnMiOjF9LHsicGFya2luZ19pZCI6InN5bnRoZXRpYy1wYXJraW5nIiwiY2FtZXJhX2lkIjoiY2FtZXJhLXJldmlldy1iIiwic2Vzc2lvbl9pZCI6Im11bHRpL2I4Yzg5Yzc5ZTBkODQzZGU5Y2I3YzFmMzE0MDVmOTliL2EzNWM1NTVkNDRkODJhMTNhOTBjNTNiOTJhMTc2M2EzMjJjNjkxMWYxYjViZWVmZjM1MjQ2ZTQ0MmQwY2MzYTUvMC84YzY3OGFkYjZjZGM0YTdhOWZiN2FiYzZhNmIzOTFjMS8wIiwiaGVhbHRoIjoic3RhcnRpbmciLCJ0cnVzdF9tb2RlIjoicXVhbGlmaWVkIiwicHJlY2lzaW9uIjoiZnAzMiIsImJhY2tlbmQiOiJhY3Bkcy1yY25uIiwicmVxdWVzdGVkX2RldmljZSI6ImN1ZGEiLCJhc3NldHNfc2hhMjU2IjoiZDI4ZTEwZjg2ZDU4Y2E5OWRiMGUwN2U2OWU0NTg0M2RiOGJlMGZhNDYxZDM2ODM1YzAxMTY3MGI3MTU4MDY4YSIsImNvdW50cyI6eyJkaXNwYXRjaGVkIjoxLCJjb21wbGV0ZWQiOjAsImZhaWxlZCI6MCwiZXhwaXJlZCI6MCwiZGlzY2FyZGVkIjowLCJzdWNjZXNzZnVsX2luZmVyZW5jZXMiOjAsImluZmVyZW5jZV9lcnJvcnMiOjAsImdhdGVkIjowLCJkZWNvZGVkIjozLCJkcm9wcGVkIjowLCJza2lwcGVkIjowfSwibGF0ZW5jeV9zZWNvbmRzIjp7InA1MCI6bnVsbCwicDk1IjpudWxsLCJwOTkiOm51bGx9LCJzb3VyY2VfY2xvY2siOnsia2luZCI6InB0cyIsInNvdXJjZV9vcmlnaW5fcHRzIjozLCJjb29yZGluYXRvcl9vcmlnaW4iOiIyMDI2LTEyLTA0VDE2OjIwOjI2LjQ5MTk4MSswMDowMCIsIm9mZnNldF9zZWNvbmRzIjowLjB9LCJsYXRlbmN5X2Jhc2lzIjoiZGlzcGF0Y2hfdG9fcmVzdWx0IiwibGF0ZW5jeV93aW5kb3dfY2FwYWNpdHkiOjQwOTYsImxhdGVuY3lfd2luZG93X3NhbXBsZXMiOjAsImNvb3JkaW5hdG9yX2FnZV9zZWNvbmRzIjp7InA1MCI6bnVsbCwicDk1IjpudWxsLCJwOTkiOm51bGx9LCJmcmFtZV9idWZmZXJfY2FwYWNpdHkiOjEsImRlY29kZXJfaW5fcHJvZ3Jlc3NfY2FwYWNpdHkiOjEsInF1ZXVlZF9mcmFtZXMiOjEsImluZmxpZ2h0X2pvYnMiOjEsIm1heGltdW1faW5mbGlnaHRfam9icyI6MX1dfQo=",
+          "history_gap": false,
+          "clock_uncertainty_ms": 100,
+          "forwarded_at": "2026-12-04T16:20:28.293730+00:00",
+          "source_event": {
+            "camera": {
+              "parking_id": "synthetic-parking",
+              "camera_id": "camera-east"
+            },
+            "bundle_sequence": "0",
+            "source_sequence": "0"
+          },
+          "installation_epoch": "0ac1079e-4e56-4ff8-b633-8e973e3a749a"
+        },
+        "description": "Envelope example embeds an actual frozen controlled paced runtime snapshot from the independent v0.3.2 review; not a current field/live publication. Agent/lease values are illustrative. Whole request bytes are idempotency fingerprint, including all metadata. Max envelope 6291456 bytes; decoded snapshot 4194304 bytes. Unknown/ambiguous source identity rejects publication."
+      },
+      "LeaseRenewRequest": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deployment_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "installation_epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "agent_id",
+          "deployment_generation",
+          "run_id",
+          "installation_epoch"
+        ],
+        "additionalProperties": false
+      },
+      "Lease": {
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deployment_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "installation_epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "parking_id",
+          "deployment_generation",
+          "valid_until",
+          "installation_epoch"
+        ],
+        "additionalProperties": false
+      },
+      "BridgeAck": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate"
+            ]
+          },
+          "event_index": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "stream_epoch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stream_sequence": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "event_index",
+          "stream_epoch",
+          "stream_sequence",
+          "received_at"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "status": "accepted",
+          "event_index": "5",
+          "stream_epoch": "epoch-9",
+          "stream_sequence": "120",
+          "received_at": "2026-12-04T17:00:00.250Z"
+        }
+      },
+      "Reconcile": {
+        "type": "object",
+        "properties": {
+          "command_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deployment_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "desired_state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped"
+            ]
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ArtifactPin"
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "expected_previous_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "installation_epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "command_id",
+          "deployment_generation",
+          "desired_state",
+          "manifest",
+          "map",
+          "expected_previous_generation",
+          "installation_epoch"
+        ],
+        "additionalProperties": false
+      },
+      "AgentStatus": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "health": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observed_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "process_alive": {
+            "type": "boolean"
+          },
+          "last_publication_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "agent_id",
+          "parking_id",
+          "health",
+          "observed_generation",
+          "run_id",
+          "map",
+          "process_alive",
+          "last_publication_at"
+        ],
+        "additionalProperties": false
+      },
+      "InternalQuery": {
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deployment_generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "map": {
+            "$ref": "#/components/schemas/MapRef"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/ArtifactPin"
+          },
+          "closure_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "closed_edge_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "start_node_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "availability_snapshot": {
+            "type": "object",
+            "description": "Exact Engine availability snapshot for map/run; validated with pinned source contract."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allow_demonstration": {
+            "type": "boolean"
+          },
+          "installation_epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "parking_id",
+          "deployment_generation",
+          "map",
+          "graph",
+          "closure_revision",
+          "closed_edge_ids",
+          "start_node_id",
+          "availability_snapshot",
+          "at",
+          "allow_demonstration",
+          "installation_epoch"
+        ],
+        "additionalProperties": false
+      },
+      "HealthStatus": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ParkingDto": {
+        "required": [
+          "id",
+          "name",
+          "time_zone",
+          "address",
+          "location",
+          "distance_m",
+          "map",
+          "coverage",
+          "entrances",
+          "resource_version",
+          "quality",
+          "map_url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Location"
+              }
+            ]
+          },
+          "distance_m": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "map": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MapRef"
+              }
+            ]
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "entrances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entrance"
+            }
+          },
+          "resource_version": {
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "demonstration",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "map_url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProblemDetails": {
+        "required": [
+          "code",
+          "trace_id"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "trace_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      },
+      "PublicArea": {
+        "required": [
+          "id",
+          "parking_id",
+          "frame_id",
+          "name",
+          "level_id",
+          "sector_id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parking_id": {
+            "type": "string"
+          },
+          "frame_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sector_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PublicFeature": {
+        "required": [
+          "id",
+          "parking_id",
+          "area_id",
+          "kind",
+          "shape",
+          "coordinates",
+          "slot_id",
+          "orientation_deg",
+          "provenance"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parking_id": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "slot",
+              "boundary",
+              "driveable",
+              "lane",
+              "entrance",
+              "exit",
+              "obstacle",
+              "connection"
+            ],
+            "type": "string"
+          },
+          "shape": {
+            "enum": [
+              "Point",
+              "LineString",
+              "Polygon"
+            ],
+            "type": "string"
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "format": "double"
+              }
+            }
+          },
+          "slot_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orientation_deg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/PublicProvenance"
+          }
+        }
+      },
+      "PublicFrame": {
+        "required": [
+          "id",
+          "kind",
+          "units",
+          "axes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "schematic",
+              "metric",
+              "geographic"
+            ],
+            "type": "string"
+          },
+          "units": {
+            "enum": [
+              "pixel",
+              "local_unit",
+              "metre",
+              "degree"
+            ],
+            "type": "string"
+          },
+          "axes": {
+            "enum": [
+              "x_right_y_down",
+              "x_right_y_up",
+              "longitude_latitude"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "PublicProvenance": {
+        "required": [
+          "status",
+          "extrapolated"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "detected",
+              "inferred",
+              "operator_approved"
+            ],
+            "type": "string"
+          },
+          "extrapolated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicSlot": {
+        "required": [
+          "parking_id",
+          "id",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "x-contract-status": "ready-for-review",
+  "x-sse-event-schemas": {
+    "snapshot": {
+      "$ref": "#/components/schemas/Availability"
+    },
+    "availability_changed": {
+      "$ref": "#/components/schemas/AvailabilityDelta"
+    }
+  },
+  "x-validation-limitations": "Przyszłe testy implementacji muszą sprawdzać cross-field invariants, autoryzację, czas i źródłowy kontrakt Engine."
+}

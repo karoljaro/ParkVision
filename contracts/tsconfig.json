@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"noEmit":true,"lib":["ES2022","DOM"],"skipLibCheck":false},"include":["generated/*.d.ts"]}

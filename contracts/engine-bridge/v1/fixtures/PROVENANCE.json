@@ -1,0 +1,24 @@
+{
+  "engine_baseline": "ed37a34eadc2c60d16aea2f5939b0d5d1fc48984",
+  "map_origin": "parkvision-engine-v03-2026-12-03/evidence/two-independent-recordings-final/map.json",
+  "map_sha256": "19b66fe3e05e96eca0113e9771ef8e73d882781d4a6a6248c4010b232e3247b2",
+  "runtime_origin": "parkvision-engine-v032-independent-performance-review-20261204-1707/evidence/independent-runtime/output",
+  "files": {
+    "synthetic-geographic-import.json": "e91a301b7717c8a00bd94d4dd7388cca21e2ee6352a151321b03e87465645826",
+    "synthetic-geographic.spatialmap.json": "2442b9e8c743019dae406c836ea81015a08528846466c6236d55fcb1e121c203",
+    "synthetic-import.json": "dd058cc8c819596de1ef185428510bfe3f5b5678ca41fbeecccd620753657029",
+    "synthetic.spatialmap.json": "608ce700fc8549bdaf7f3a701b38efa63e79e7b7495a6eef9380cb41b0190db3",
+    "demo-import.json": "0d994a91e12e727ed13cbfdef3c3bfb4ad21aca0a9fc07de8edfbafe37599226",
+    "runtime.event.json": "1bb4473b3376c2c6abd8ceccd7c760d67b09504d39f88360127a13b18d7dcfea",
+    "runtime.snapshot.json": "303559056d8371419f750f1bbfe96d199b3c5b37b48bb834a63212e53a52ef90",
+    "two-independent-parkings.spatialmap.json": "19b66fe3e05e96eca0113e9771ef8e73d882781d4a6a6248c4010b232e3247b2"
+  },
+  "classification": "recorded demonstration; no field approval, calibration or qualified availability",
+  "synthetic_files": [
+    "synthetic.spatialmap.json",
+    "synthetic-import.json",
+    "synthetic-geographic.spatialmap.json",
+    "synthetic-geographic-import.json"
+  ],
+  "synthetic_notice": "invented IDs, geometry, metric units and coordinates for contract tests only; no physical calibration or real-world location"
+}

@@ -1,0 +1,746 @@
+{
+  "schema_version": 1,
+  "kind": "parkvision_spatial_map",
+  "id": "two-independent-parkings",
+  "revision": 1,
+  "parkings": [
+    {
+      "id": "collingwood-hurontario",
+      "name": "Collingwood Hurontario"
+    },
+    {
+      "id": "clearpix-school-pilot",
+      "name": "ClearPix School Parking - research video B9x8KbhjJiY"
+    }
+  ],
+  "frames": [
+    {
+      "id": "collingwood-native-pixels",
+      "kind": "image",
+      "units": "pixel",
+      "axes": "x_right_y_down",
+      "reference": "Collingwood source image; independent local frame, no spatial transform to ClearPix"
+    },
+    {
+      "id": "clearpix-pixels",
+      "kind": "image",
+      "units": "pixel",
+      "axes": "x_right_y_down",
+      "reference": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+    }
+  ],
+  "areas": [
+    {
+      "id": "collingwood-native",
+      "parking_id": "collingwood-hurontario",
+      "frame_id": "collingwood-native-pixels",
+      "name": "collingwood-native",
+      "level": null
+    },
+    {
+      "id": "clearpix",
+      "parking_id": "clearpix-school-pilot",
+      "frame_id": "clearpix-pixels",
+      "name": "clearpix",
+      "level": null
+    }
+  ],
+  "slots": [
+    {
+      "parking_id": "collingwood-hurontario",
+      "id": "collingwood-hurontario-r03",
+      "label": "R03"
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "id": "collingwood-hurontario-r04",
+      "label": "R04"
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "id": "collingwood-hurontario-r05",
+      "label": "R05"
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "id": "collingwood-hurontario-r06",
+      "label": "R06"
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "id": "collingwood-hurontario-r07",
+      "label": "R07"
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "id": "collingwood-hurontario-r08",
+      "label": "R08"
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "id": "clearpix-front-01",
+      "label": "A - przedni rzad, poczatkowo czarny sedan"
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "id": "clearpix-front-02",
+      "label": "B - przedni rzad, poczatkowo czerwony SUV"
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "id": "clearpix-front-03",
+      "label": "C - przedni rzad, ciemny minivan"
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "id": "clearpix-front-04",
+      "label": "D - przedni rzad, poczatkowo bialy SUV"
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "id": "clearpix-front-05",
+      "label": "E - przedni rzad, skrajne prawe auto"
+    }
+  ],
+  "features": [
+    {
+      "id": "slot-bf67548c2a54cca34119a941",
+      "area_id": "collingwood-native",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1337.125,
+          719.125
+        ],
+        [
+          1238.125,
+          659.875
+        ],
+        [
+          1163.125,
+          757.375
+        ],
+        [
+          1264.375,
+          835.375
+        ]
+      ],
+      "slot_id": "collingwood-hurontario-r03",
+      "orientation_deg": 125.027595755119,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-90320a59febf0e4bd1451242",
+      "area_id": "collingwood-native",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1238.125,
+          659.875
+        ],
+        [
+          1155.625,
+          611.125
+        ],
+        [
+          1074.625,
+          690.625
+        ],
+        [
+          1163.125,
+          757.375
+        ]
+      ],
+      "slot_id": "collingwood-hurontario-r04",
+      "orientation_deg": 149.53400677707313,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-daf8ebc8d6f06ecc012ea652",
+      "area_id": "collingwood-native",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1155.625,
+          611.125
+        ],
+        [
+          1086.625,
+          564.625
+        ],
+        [
+          1000.3749999999999,
+          636.625
+        ],
+        [
+          1074.625,
+          690.625
+        ]
+      ],
+      "slot_id": "collingwood-hurontario-r05",
+      "orientation_deg": 152.62663296718947,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-f4b4f57be781471b52c924ec",
+      "area_id": "collingwood-native",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1086.625,
+          564.625
+        ],
+        [
+          1026.625,
+          526.375
+        ],
+        [
+          938.125,
+          586.375
+        ],
+        [
+          1000.3749999999999,
+          636.625
+        ]
+      ],
+      "slot_id": "collingwood-hurontario-r06",
+      "orientation_deg": 154.70752741440555,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-e307e5d51b88397966386771",
+      "area_id": "collingwood-native",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1026.625,
+          526.375
+        ],
+        [
+          971.125,
+          491.875
+        ],
+        [
+          882.625,
+          545.875
+        ],
+        [
+          938.125,
+          586.375
+        ]
+      ],
+      "slot_id": "collingwood-hurontario-r07",
+      "orientation_deg": 158.25692014542264,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-ec965af735f45e77e4522d4e",
+      "area_id": "collingwood-native",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          971.125,
+          491.875
+        ],
+        [
+          923.875,
+          463.375
+        ],
+        [
+          834.625,
+          509.875
+        ],
+        [
+          882.625,
+          545.875
+        ]
+      ],
+      "slot_id": "collingwood-hurontario-r08",
+      "orientation_deg": 159.17973871847744,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-99205f0b31b76c16b661a2c6",
+      "area_id": "clearpix",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          721.0,
+          508.0
+        ],
+        [
+          983.0,
+          418.0
+        ],
+        [
+          1080.0,
+          456.0
+        ],
+        [
+          830.0,
+          551.0
+        ]
+      ],
+      "slot_id": "clearpix-front-01",
+      "orientation_deg": 164.71043410659658,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-dfffdf915325f653f7738871",
+      "area_id": "clearpix",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          983.0,
+          418.0
+        ],
+        [
+          1089.0,
+          375.0
+        ],
+        [
+          1191.0,
+          403.0
+        ],
+        [
+          1080.0,
+          456.0
+        ]
+      ],
+      "slot_id": "clearpix-front-02",
+      "orientation_deg": 174.01117177247085,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-c7b79532d0992512b656e6c3",
+      "area_id": "clearpix",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1080.0,
+          456.0
+        ],
+        [
+          1191.0,
+          403.0
+        ],
+        [
+          1339.0,
+          444.0
+        ],
+        [
+          1245.0,
+          492.0
+        ]
+      ],
+      "slot_id": "clearpix-front-03",
+      "orientation_deg": 1.52686471192942,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-1fb9c7a167b3c33813aa2e76",
+      "area_id": "clearpix",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1148.0,
+          566.0
+        ],
+        [
+          1339.0,
+          444.0
+        ],
+        [
+          1529.0,
+          481.0
+        ],
+        [
+          1428.0,
+          559.0
+        ]
+      ],
+      "slot_id": "clearpix-front-04",
+      "orientation_deg": 170.21228771944345,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "slot-38afdc6c7f5765e39c01f94a",
+      "area_id": "clearpix",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          1428.0,
+          559.0
+        ],
+        [
+          1529.0,
+          481.0
+        ],
+        [
+          1635.0,
+          501.64
+        ],
+        [
+          1606.0,
+          569.0
+        ]
+      ],
+      "slot_id": "clearpix-front-05",
+      "orientation_deg": 172.3884125661836,
+      "provenance": {
+        "status": "inferred",
+        "method": "camera_projection",
+        "source": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+        "confidence": null,
+        "approval_ref": null,
+        "extrapolated": false
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "parking_id": "collingwood-hurontario",
+      "camera_id": "collingwood-hurontario-01",
+      "area_ids": [
+        "collingwood-native"
+      ],
+      "image_size": [
+        1920,
+        1080
+      ],
+      "configuration_revision": 1,
+      "configuration_sha256": "2f8c7654b48fdcf241abf1887071c393d4e47ae50fd2f4f8f36e78e63e345326",
+      "projections": [
+        {
+          "slot_id": "collingwood-hurontario-r03",
+          "polygon": [
+            [
+              0.6967821782178217,
+              0.6664735866543096
+            ],
+            [
+              0.6451928087545596,
+              0.6115616311399444
+            ],
+            [
+              0.6061099531005733,
+              0.7019230769230769
+            ],
+            [
+              0.6588718082334549,
+              0.7742122335495829
+            ]
+          ]
+        },
+        {
+          "slot_id": "collingwood-hurontario-r04",
+          "polygon": [
+            [
+              0.6451928087545596,
+              0.6115616311399444
+            ],
+            [
+              0.6022016675351746,
+              0.5663809082483782
+            ],
+            [
+              0.5599921834288693,
+              0.6400602409638554
+            ],
+            [
+              0.6061099531005733,
+              0.7019230769230769
+            ]
+          ]
+        },
+        {
+          "slot_id": "collingwood-hurontario-r05",
+          "polygon": [
+            [
+              0.6022016675351746,
+              0.5663809082483782
+            ],
+            [
+              0.566245440333507,
+              0.5232854494902688
+            ],
+            [
+              0.5213001563314226,
+              0.5900139017608897
+            ],
+            [
+              0.5599921834288693,
+              0.6400602409638554
+            ]
+          ]
+        },
+        {
+          "slot_id": "collingwood-hurontario-r06",
+          "polygon": [
+            [
+              0.566245440333507,
+              0.5232854494902688
+            ],
+            [
+              0.5349791558103179,
+              0.4878359592215014
+            ],
+            [
+              0.48886138613861385,
+              0.5434430027803522
+            ],
+            [
+              0.5213001563314226,
+              0.5900139017608897
+            ]
+          ]
+        },
+        {
+          "slot_id": "collingwood-hurontario-r07",
+          "polygon": [
+            [
+              0.5349791558103179,
+              0.4878359592215014
+            ],
+            [
+              0.5060578426263679,
+              0.45586190917516217
+            ],
+            [
+              0.4599400729546639,
+              0.5059082483781279
+            ],
+            [
+              0.48886138613861385,
+              0.5434430027803522
+            ]
+          ]
+        },
+        {
+          "slot_id": "collingwood-hurontario-r08",
+          "polygon": [
+            [
+              0.5060578426263679,
+              0.45586190917516217
+            ],
+            [
+              0.4814356435643564,
+              0.42944856348470806
+            ],
+            [
+              0.43492704533611254,
+              0.47254402224281744
+            ],
+            [
+              0.4599400729546639,
+              0.5059082483781279
+            ]
+          ]
+        }
+      ],
+      "transforms": []
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "camera_id": "clearpix-school-fixed-01",
+      "area_ids": [
+        "clearpix"
+      ],
+      "image_size": [
+        1920,
+        1080
+      ],
+      "configuration_revision": 2,
+      "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+      "projections": [
+        {
+          "slot_id": "clearpix-front-01",
+          "polygon": [
+            [
+              0.3757165190203231,
+              0.47080630213160335
+            ],
+            [
+              0.5122459614382491,
+              0.3873957367933272
+            ],
+            [
+              0.5627931214174049,
+              0.422613531047266
+            ],
+            [
+              0.4325169359041167,
+              0.5106580166821131
+            ]
+          ]
+        },
+        {
+          "slot_id": "clearpix-front-02",
+          "polygon": [
+            [
+              0.5122459614382491,
+              0.3873957367933272
+            ],
+            [
+              0.5674830640958832,
+              0.34754402224281744
+            ],
+            [
+              0.6206357477853048,
+              0.37349397590361444
+            ],
+            [
+              0.5627931214174049,
+              0.422613531047266
+            ]
+          ]
+        },
+        {
+          "slot_id": "clearpix-front-03",
+          "polygon": [
+            [
+              0.5627931214174049,
+              0.422613531047266
+            ],
+            [
+              0.6206357477853048,
+              0.37349397590361444
+            ],
+            [
+              0.6977592496091715,
+              0.4114921223354958
+            ],
+            [
+              0.648775403856175,
+              0.45597775718257644
+            ]
+          ]
+        },
+        {
+          "slot_id": "clearpix-front-04",
+          "polygon": [
+            [
+              0.5982282438770192,
+              0.5245597775718258
+            ],
+            [
+              0.6977592496091715,
+              0.4114921223354958
+            ],
+            [
+              0.7967691505992704,
+              0.4457831325301205
+            ],
+            [
+              0.7441375716519021,
+              0.5180722891566265
+            ]
+          ]
+        },
+        {
+          "slot_id": "clearpix-front-05",
+          "polygon": [
+            [
+              0.7441375716519021,
+              0.5180722891566265
+            ],
+            [
+              0.7967691505992704,
+              0.4457831325301205
+            ],
+            [
+              0.8520062532569046,
+              0.46491195551436515
+            ],
+            [
+              0.8368942157373632,
+              0.5273401297497683
+            ]
+          ]
+        }
+      ],
+      "transforms": []
+    }
+  ]
+}

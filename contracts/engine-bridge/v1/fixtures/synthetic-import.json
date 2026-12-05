@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "audience": "demonstration",
+  "classification": "synthetic_fixture",
+  "parkings": [
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "time_zone": "Europe/Warsaw",
+      "address": null,
+      "location": {
+        "longitude": 17.0,
+        "latitude": 51
+      },
+      "published": true
+    },
+    {
+      "parking_id": "test/東京 B",
+      "time_zone": "Europe/Warsaw",
+      "address": null,
+      "location": {
+        "longitude": 17.001,
+        "latitude": 51
+      },
+      "published": true
+    }
+  ],
+  "sectors": [
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "id": "sector/S",
+      "name": "Synthetic sector"
+    },
+    {
+      "parking_id": "test/東京 B",
+      "id": "sector/S",
+      "name": "Synthetic sector"
+    }
+  ],
+  "area_sectors": [
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "area_id": "area-0-0",
+      "sector_id": "sector/S"
+    },
+    {
+      "parking_id": "test/Łódź A #?%\\x",
+      "area_id": "area-0-1",
+      "sector_id": "sector/S"
+    },
+    {
+      "parking_id": "test/東京 B",
+      "area_id": "area-1-0",
+      "sector_id": "sector/S"
+    },
+    {
+      "parking_id": "test/東京 B",
+      "area_id": "area-1-1",
+      "sector_id": "sector/S"
+    }
+  ]
+}

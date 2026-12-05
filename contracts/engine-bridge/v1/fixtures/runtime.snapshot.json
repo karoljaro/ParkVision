@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "map_id": "independent-review-control",
+  "map_revision": 1,
+  "clock_domain": "host_utc",
+  "as_of": "2026-12-04T16:21:13.591984+00:00",
+  "slots": [
+    {
+      "parking_id": "synthetic-parking",
+      "slot_id": "slot-01",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "camera-review-b",
+      "estimate": null
+    },
+    {
+      "parking_id": "synthetic-parking",
+      "slot_id": "slot-02",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "camera-east",
+      "estimate": null
+    }
+  ],
+  "confirmed_free": 0,
+  "kind": "parkvision_multi_camera",
+  "run_id": "b8c89c79e0d843de9cb7c1f31405f99b",
+  "mode": "paced",
+  "published_at": "2026-12-04T16:21:13.592331+00:00",
+  "cameras": [
+    {
+      "parking_id": "synthetic-parking",
+      "camera_id": "camera-east",
+      "session_id": "multi/b8c89c79e0d843de9cb7c1f31405f99b/bed14147a4446e47ce07c9feeeb47db97a44aed52de05f5bf0bb07fc4391c0ae/1/ada6b9af61b2431e9f850f00d0c18fec/0",
+      "health": "eof",
+      "trust_mode": "qualified",
+      "precision": "fp32",
+      "backend": "acpds-rcnn",
+      "requested_device": "cuda",
+      "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+      "counts": {
+        "dispatched": 47,
+        "completed": 46,
+        "failed": 0,
+        "expired": 0,
+        "discarded": 1,
+        "successful_inferences": 46,
+        "inference_errors": 0,
+        "gated": 0,
+        "decoded": 48,
+        "dropped": 1,
+        "skipped": 0
+      },
+      "latency_seconds": {
+        "p50": 0.0628380689995538,
+        "p95": 1.362790967300225,
+        "p99": 1.616135507779454
+      },
+      "source_clock": {
+        "kind": "pts",
+        "source_origin_pts": 24.0,
+        "coordinator_origin": "2026-12-04T16:20:50.039352+00:00",
+        "offset_seconds": 0.0
+      },
+      "latency_basis": "dispatch_to_result",
+      "latency_window_capacity": 4096,
+      "latency_window_samples": 47,
+      "coordinator_age_seconds": {
+        "p50": 0.126826,
+        "p95": 1.36872925,
+        "p99": 1.637143649999999
+      },
+      "frame_buffer_capacity": 1,
+      "decoder_in_progress_capacity": 1,
+      "queued_frames": 0,
+      "inflight_jobs": 0,
+      "maximum_inflight_jobs": 1
+    },
+    {
+      "parking_id": "synthetic-parking",
+      "camera_id": "camera-review-b",
+      "session_id": "multi/b8c89c79e0d843de9cb7c1f31405f99b/a35c555d44d82a13a90c53b92a1763a322c6911f1b5beeff35246e442d0cc3a5/0/8c678adb6cdc4a7a9fb7abc6a6b391c1/0",
+      "health": "eof",
+      "trust_mode": "qualified",
+      "precision": "fp32",
+      "backend": "acpds-rcnn",
+      "requested_device": "cuda",
+      "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+      "counts": {
+        "dispatched": 48,
+        "completed": 48,
+        "failed": 0,
+        "expired": 0,
+        "discarded": 0,
+        "successful_inferences": 48,
+        "inference_errors": 0,
+        "gated": 0,
+        "decoded": 48,
+        "dropped": 0,
+        "skipped": 0
+      },
+      "latency_seconds": {
+        "p50": 0.07077933350001331,
+        "p95": 1.345466469300254,
+        "p99": 1.649839290649789
+      },
+      "source_clock": {
+        "kind": "pts",
+        "source_origin_pts": 3,
+        "coordinator_origin": "2026-12-04T16:20:26.491981+00:00",
+        "offset_seconds": 0.0
+      },
+      "latency_basis": "dispatch_to_result",
+      "latency_window_capacity": 4096,
+      "latency_window_samples": 48,
+      "coordinator_age_seconds": {
+        "p50": 0.12149750000000001,
+        "p95": 1.3500009499999999,
+        "p99": 1.7003859800000005
+      },
+      "frame_buffer_capacity": 1,
+      "decoder_in_progress_capacity": 1,
+      "queued_frames": 0,
+      "inflight_jobs": 0,
+      "maximum_inflight_jobs": 1
+    }
+  ]
+}
