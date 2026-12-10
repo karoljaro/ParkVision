@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID
 
 from ..demonstration_snapshot import MAX_SNAPSHOT_BYTES
+from ..publication import PUBLICATION_KINDS, identity, read_document, validate_event
 
 
 def _sync_directory(path):
@@ -68,6 +69,10 @@ class LiveOutput:
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=True)
         self._resources = ExitStack()
+        self._seen_runs = None
+        self._active_run = None
+        self._next_index = 0
+        self._failed = False
         try:
             self._lock = self._resources.enter_context(
                 (directory / ".live-occupancy.lock").open("a+b")
@@ -117,10 +122,64 @@ class LiveOutput:
             self._journal.truncate(offset)
             raise
 
+    def _check_publication(self, event, snapshot):
+        if not isinstance(event, dict) or not isinstance(snapshot, dict):
+            raise ValueError("Expected publication objects")
+        embedded = event.get("snapshot")
+        runtime = (
+            snapshot.get("kind") in PUBLICATION_KINDS
+            or (isinstance(embedded, dict) and embedded.get("kind") in PUBLICATION_KINDS)
+            or "publication" in snapshot
+            or snapshot.get("schema_version", 1) != 1
+        )
+        if self._failed:
+            raise ValueError("Publication writer failed; restart with a new run_id")
+        if not runtime:
+            if self._active_run is not None:
+                raise ValueError("Cannot replace an identified publication with an untyped snapshot")
+            return None
+        run, index = validate_event(event, snapshot, allow_legacy=False)
+        if self._seen_runs is None:
+            seen = set()
+            active, expected = None, 0
+            self._journal.seek(0)
+            for line in self._journal:
+                record = read_document(line)
+                # The validator must decide whether this is supported legacy or
+                # v2. Filtering by kind first would silently skip corrupt records.
+                previous = validate_event(record)
+                if previous is not None:
+                    old_run, old_index = previous
+                    if old_run != active:
+                        if old_run in seen or old_index != 0:
+                            raise ValueError("Invalid journal run transition")
+                        seen.add(old_run)
+                        active, expected = old_run, 0
+                    if old_index != expected:
+                        raise ValueError("Nonconsecutive journal event_index")
+                    expected += 1
+                elif active is not None:
+                    raise ValueError("Legacy record after v2 publication")
+            # Also refuse reuse if the journal was externally lost/rotated.
+            current = self.directory / self.snapshot_name
+            if current.exists():
+                old = read_document(current.read_bytes())
+                previous = identity(old)
+                if previous is not None:
+                    seen.add(previous[0])
+            self._seen_runs = seen
+        if run != self._active_run:
+            if run in self._seen_runs or index != 0:
+                raise ValueError("A new writer/run requires a new run_id and event_index zero")
+        elif index != self._next_index:
+            raise ValueError("Nonconsecutive publication event_index")
+        return run, index
+
     def publish(self, event: dict, snapshot: dict, *, check_current=None) -> None:
         """Commit a snapshot, with optional guards at the filesystem boundaries."""
         if self._journal.closed:
             raise ValueError("Live output is closed")
+        publication = self._check_publication(event, snapshot)
         record = json.dumps(
             event, ensure_ascii=False, allow_nan=False, separators=(",", ":")
         )
@@ -144,12 +203,22 @@ class LiveOutput:
             if check_current is not None:
                 check_current()
             self._append((record + "\n").encode("utf-8"))
+            if publication is not None:
+                self._active_run, index = publication
+                self._seen_runs.add(self._active_run)
+                self._next_index = index + 1
             if check_current is not None:
                 check_current()
             os.replace(staged, self.directory / self.snapshot_name)
             _sync_directory(self.directory)
             if check_current is not None:
                 check_current()
+        except BaseException:
+            if publication is not None:
+                # The caller cannot know whether append/replace became durable.
+                # Never reuse the same identity for an error/terminal retry.
+                self._failed = True
+            raise
         finally:
             if staged is not None:
                 staged.unlink(missing_ok=True)

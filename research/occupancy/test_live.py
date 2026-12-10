@@ -339,8 +339,7 @@ def test_restart_overwrites_prior_confirmed_snapshot_before_loading_models(tmp_p
     latest_confirmed = observation_events(logged)[-1]
     folder = tmp_path / "output"
     # Model an abrupt old-process exit while its last publication was confirmed.
-    with LiveOutput(folder) as writer:
-        writer.publish(latest_confirmed, latest_confirmed["snapshot"])
+    (folder / "snapshot.json").write_text(json.dumps(latest_confirmed["snapshot"]))
 
     def start_model():
         snapshot = json.loads((folder / "snapshot.json").read_text())

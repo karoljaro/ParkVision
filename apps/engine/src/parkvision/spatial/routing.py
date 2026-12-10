@@ -136,6 +136,17 @@ def route_to_available(
 ):
     """Re-evaluate targets from a fresh snapshot; do not cache occupancy in geometry."""
     from datetime import datetime
+    from ..publication import identity
+
+    # Registry views are internal and have no publication identity. Published
+    # documents must satisfy their declared envelope before routing reads rows.
+    if "kind" in availability or "publication" in availability:
+        identity(availability)
+    elif "schema_version" in availability and (
+        type(availability["schema_version"]) is not int
+        or availability["schema_version"] != 1
+    ):
+        raise ValueError("Unsupported availability schema")
 
     validate_graph(graph, spatial_map)
     areas = {a["id"]: a for a in spatial_map["areas"]}

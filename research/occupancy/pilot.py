@@ -197,6 +197,8 @@ def check_dashboard(directory, args, session):
 
 
 def check_output(directory, session, reference, args):
+    from parkvision.publication import identify
+
     at = live.utc_now()
     session.start(at)
     snapshot = session.snapshot(
@@ -219,13 +221,13 @@ def check_output(directory, session, reference, args):
     ):
         raise Blocked("new_session_not_unknown")
     event = {
-        "schema_version": 1,
+        "schema_version": 2,
         "event": "session_started",
-        "event_index": 0,
-        "snapshot": snapshot,
+        "event_index": "0",
+        "snapshot": identify(snapshot, 0),
     }
     with LiveOutput(directory) as output:
-        output.publish(event, snapshot)
+        output.publish(event, event["snapshot"])
 
 
 def prerequisites(args):

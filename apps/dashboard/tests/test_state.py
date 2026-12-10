@@ -259,14 +259,21 @@ def test_history_bounds_order_session_changes_and_partial_tail(tmp_path):
 
 
 def test_reads_snapshots_while_the_runner_atomically_replaces_them(tmp_path):
+    from parkvision.publication import identify
+
     with LiveOutput(tmp_path) as writer:
         doc = example()
-        writer.publish({"snapshot": doc}, {**doc, "sequence": 0})
+        doc.update(run_id="a" * 32, session_id=f"test/{'a' * 32}/0")
+
+        def write(index, sequence):
+            data = identify({**doc, "sequence": sequence}, index)
+            writer.publish({"schema_version": 2, "event": "heartbeat", "event_index": str(index), "snapshot": data}, data)
+
+        write(0, 0)
 
         def publish():
             for i in range(18):
-                data = {**doc, "sequence": i}
-                writer.publish({"snapshot": data}, data)
+                write(i + 1, i)
 
         thread = Thread(target=publish)
         thread.start()
@@ -383,12 +390,20 @@ def test_v1_legacy_session_survives_appending_a_new_publication(tmp_path):
     current["session_id"] = f"{current_name}/{current['run_id']}/0"
 
     def publish(data, kind):
+        from parkvision.publication import identify
+
+        if data is legacy:
+            # Preserve the historical bytes as v1; current writers emit v2.
+            snapshot_path.write_text(json.dumps(data))
+            journal_path.write_text(json.dumps({"schema_version": 1, "event": kind, "event_index": 0, "snapshot": data}) + "\n")
+            return
+        data = identify(data, 0)
         with LiveOutput(tmp_path) as output:
             output.publish(
                 {
-                    "schema_version": 1,
+                    "schema_version": 2,
                     "event": kind,
-                    "event_index": 0,
+                    "event_index": "0",
                     "snapshot": data,
                 },
                 data,
@@ -421,3 +436,27 @@ def test_v1_legacy_session_still_requires_matching_requested_name():
     doc["requested_session_id"] = "night/shift"
     with pytest.raises(StateError, match="invalid_snapshot"):
         snapshot(doc)
+
+
+def test_v2_identity_preserves_large_index_and_does_not_renew_evidence(tmp_path):
+    from parkvision.publication import identify
+    doc=example();run='c'*32
+    doc.update(run_id=run,session_id=f'test/{run}/0')
+    old=snapshot(doc)
+    for i in [0,2**53+1,2**64-1]:
+        s=identify(doc,i)
+        projected=snapshot(s)
+        assert projected['publication']=={'run_id':run,'event_index':str(i)}
+        assert projected['slots']==old['slots']
+        # Publishing a new index does not refresh the original evidence deadline.
+        assert current_status(projected,NOW+timedelta(seconds=3))['availability_counts']['confirmed_free']==0
+        event=dict(schema_version=2,event='observation',event_index=str(i),snapshot=s)
+        (tmp_path/'events.jsonl').write_text(json.dumps(event)+'\n')
+        assert read_history(tmp_path/'events.jsonl',10)['events'][0]['event_index']==str(i)
+    event['event_index']='0'
+    (tmp_path/'events.jsonl').write_text(json.dumps(event)+'\n')
+    with pytest.raises(StateError,match='invalid_journal'):
+        read_history(tmp_path/'events.jsonl',10)
+    s['publication']['run_id']='d'*32
+    with pytest.raises(StateError,match='invalid_snapshot'):
+        snapshot(s)

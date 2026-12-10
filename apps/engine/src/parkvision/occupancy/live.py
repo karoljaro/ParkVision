@@ -424,6 +424,8 @@ def run_live(
         }
 
     def publish(kind, reason=None, **fields):
+        from ..publication import identify
+
         nonlocal event_index
         published_at = clock()
         timing = last_frame_timing
@@ -453,10 +455,11 @@ def run_live(
             view=view,
             frame_timing=timing,
         )
+        snapshot = identify(snapshot, event_index)
         event = {
-            "schema_version": 1,
+            "schema_version": 2,
             "event": kind,
-            "event_index": event_index,
+            "event_index": str(event_index),
             **fields,
             "snapshot": snapshot,
         }

@@ -374,6 +374,8 @@ class MultiCameraRuntime:
         self.stop_requested.set()
 
     def _publish(self, kind, at, camera=None, **fields):
+        from ..publication import identify
+
         snapshot = self.registry.snapshot(at, include_estimates=True)
         if self.graph is not None:
             from ..spatial.routing import route_to_available
@@ -396,11 +398,12 @@ class MultiCameraRuntime:
                 self._camera_document(c, p) for c, p in zip(self.cameras, self.pumps)
             ],
         )
+        snapshot = identify(snapshot, self.event_index)
         self.output.publish(
             {
-                "schema_version": 1,
+                "schema_version": 2,
                 "event": kind,
-                "event_index": self.event_index,
+                "event_index": str(self.event_index),
                 "camera": list(camera.key) if camera else None,
                 **fields,
                 "snapshot": snapshot,

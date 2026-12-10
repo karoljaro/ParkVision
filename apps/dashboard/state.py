@@ -130,7 +130,7 @@ def snapshot(doc):
     """Read only fields used by the dashboard. Never return arbitrary nested data."""
     if not isinstance(doc, dict) or (
         type(doc.get("schema_version")) is not int
-        or doc["schema_version"] != 1
+        or doc["schema_version"] not in (1, 2)
         or doc.get("kind") != "parkvision_live_occupancy"
     ):
         raise StateError("unsupported_snapshot_schema")
@@ -147,11 +147,13 @@ def _snapshot(doc):
     # work in an operator-only checkout without the engine installed.
     try:
         from parkvision.domain.identifiers import domain_id, read_session_id
+        from parkvision.publication import identity
     except ModuleNotFoundError as error:
         if error.name != "parkvision":
             raise
         raise StateError("occupancy_engine_unavailable", 503) from error
     try:
+        identity(doc)
         run, session = doc["run_id"], doc["session_id"]
         requested = read_session_id(session, run)
         if doc.get("requested_session_id", requested) != requested:
@@ -244,6 +246,7 @@ def _snapshot(doc):
         "parking_id": parking_id,
         "camera_id": camera_id,
         "run_id": run,
+        **({"publication": dict(doc["publication"])} if doc["schema_version"] == 2 else {}),
         "session_id": session,
         "configuration": {
             "revision": config["revision"],
@@ -390,14 +393,21 @@ def _event(record):
     if (
         not isinstance(doc, dict)
         or type(doc.get("schema_version")) is not int
-        or doc["schema_version"] != 1
+        or doc["schema_version"] not in (1, 2)
     ):
         raise StateError("unsupported_journal_schema")
     try:
+        from parkvision.publication import validate_event
+
+        validate_event(doc)
         data = snapshot(doc["snapshot"])
         event = enum(doc["event"], EVENT_TYPES)
-        index = integer(doc["event_index"])
-    except (KeyError, TypeError) as exc:
+        index = (
+            doc["event_index"]
+            if doc["schema_version"] == 2
+            else integer(doc["event_index"])
+        )
+    except (KeyError, TypeError, ValueError) as exc:
         raise StateError("invalid_journal") from exc
     return data, event, index
 
