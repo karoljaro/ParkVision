@@ -21,7 +21,7 @@ W osobnym środowisku zainstaluj podstawę i sprawdź, czy polecenia są dostęp
 ```bash
 python -m venv pv-engine
 source pv-engine/bin/activate
-python -m pip install /ścieżka/do/parkvision_engine-0.3.0-py3-none-any.whl
+python -m pip install /ścieżka/do/parkvision_engine-0.3.3-py3-none-any.whl
 python -m parkvision.geometry_setup --help
 parkvision-occupancy-live --help
 ```
@@ -32,7 +32,7 @@ Do uruchomienia modeli zainstaluj rozszerzenie. Jeśli wybierasz konkretną odmi
 # Opcjonalnie wybierz źródło zgodnych wheel PyTorch i TorchVision.
 python -m pip install --no-index --find-links "$TORCH_WHEELHOUSE" \
   'torch==2.14.1' 'torchvision==0.29.1'
-python -m pip install '/ścieżka/do/parkvision_engine-0.3.0-py3-none-any.whl[occupancy]'
+python -m pip install '/ścieżka/do/parkvision_engine-0.3.3-py3-none-any.whl[occupancy]'
 python -m pip check
 ```
 
@@ -98,3 +98,5 @@ Opcjonalny profil `parkvision-engine[jit]` przyspiesza pętle numeryczne Camera
 Integrity przez Numba i llvmlite. Wariant referencyjny pozostaje domyślny.
 [Instrukcja JIT](docs/registration-jit.md) opisuje rozgrzewkę przed źródłami,
 cache, wspólny budżet wątków oraz granice pomiarów.
+
+Poprawka 0.3.3 dodaje atomową tożsamość publikacji runtime w source v2: `publication.run_id` i `publication.event_index` (decimal-string uint64), zgodną z journal.snapshot. Zmiana dotyczy obu runtime; nie zmienia kwalifikacji, modeli ani TTL. [Kontrakt i kompatybilność](../../docs/architecture/adr/017-publication-identity.md).

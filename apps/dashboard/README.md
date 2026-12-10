@@ -74,3 +74,5 @@ node apps/dashboard/tests/freshness.test.mjs
 ```
 
 Test HTTP wiąże tymczasowy port loopback. W środowisku, które blokuje lokalne gniazda, raportuje pominięcie tego przypadku.
+
+Reader pojedynczej kamery obsługuje historyczny source v1 bez domniemanej tożsamości oraz source v2 Engine v0.3.3. Waliduje run/index snapshotu i journalu, zachowuje index v2 jako string w projekcji API v1. Multi-camera kind nadal wymaga własnego konsumenta; panel go nie interpretuje. Format odtwarzacza demonstration pozostaje v1. [ADR017](../../docs/architecture/adr/017-publication-identity.md).

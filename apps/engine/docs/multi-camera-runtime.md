@@ -36,7 +36,7 @@ Qualified wymaga zatwierdzonej konfiguracji i ważnego wyniku Camera Integrity, 
 
 `SpatialMap v1` pozostaje źródłem statycznej geometrii. `combine_maps()` łączy niezależne ramy, weryfikuje tożsamości i odrzuca konflikty. Nie estymuje transformacji pomiędzy parkingami. Zachowano eksport JSON/SVG i istniejący GeoJSON, wymagający jawnej georeferencji. Zajętość nie przebudowuje mapy.
 
-Snapshot ma `schema_version=1`, `kind=parkvision_multi_camera`, `run_id`, `mode`, `map_id`, `map_revision`, `clock_domain`, `as_of`, `published_at`, `slots`, `confirmed_free`, `cameras` i opcjonalne `routing`. To złożenie istniejącego kontraktu registry, a nie drugi agregator.
+Od Engine v0.3.3 atomowy snapshot ma `schema_version=2`, `publication={run_id,event_index}` (index jako decimal-string uint64), `kind=parkvision_multi_camera`, `run_id`, `mode`, `map_id`, `map_revision`, `clock_domain`, `as_of`, `published_at`, `slots`, `confirmed_free`, `cameras` i opcjonalne `routing`. To złożenie istniejącego kontraktu registry, a nie drugi agregator.
 
 Wiersz fizycznego stanowiska ma `parking_id`, `slot_id`, `state`, `confirmed_available`, `valid_until`, `authority_camera_id`. Opcjonalne `estimate` ma stan, status confirmed/held, `trust_mode=demonstration`, własny termin ważności i identyfikację sesji/konfiguracji. Konsument musi sprawdzać terminy wyłączne; held i demonstration nie są kwalifikowaną dostępnością. Klucz miejsca to para parking/slot, a nie nazwa ROI ani pozycja w tablicy.
 
@@ -69,3 +69,5 @@ Skalarny i batched tor rafinacji mają jawny wspólny próg rangi
 `max(rows, columns) * eps(dtype derivatives)`. Zachowano konserwatywną odmowę
 słabego drugiego kierunku float32; nie używa się domyślnego cutoff wewnętrznego
 float64 z lstsq. Nie zmieniono TTL, limitu wieku ani pozostałych bramek.
+
+Tożsamość, write-ahead, błędy i kompatybilność opisuje [ADR017](../../../docs/architecture/adr/017-publication-identity.md). `map.json`, manifest i wewnętrzny widok registry zachowują v1. Nowy index nie zmienia ważności dowodów.

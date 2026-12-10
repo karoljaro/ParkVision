@@ -1,6 +1,6 @@
 # Zasady pracy ParkVision
 
-- Źródła zaakceptowanego Engine v0.3.2 w `apps/engine` oraz istniejącego dashboardu/research pozostają oddzielnym release. Package 1 nie zmienia ich implementacji ani semantyki. Baseline `ed37a34eadc2c60d16aea2f5939b0d5d1fc48984`.
+- Engine w `apps/engine` pozostaje oddzielnym release. Zaakceptowany baseline v0.3.2: `ed37a34eadc2c60d16aea2f5939b0d5d1fc48984`. Osobno autoryzowany kandydat v0.3.3 zmienia wyłącznie kontrakt publikacji i wymaganych konsumentów (ADR017); nie rozpoczyna M2/M3. Package 1 nie zmieniał implementacji ani semantyki Engine.
 - Aktualny zakres systemu: M0 i M1. Nie implementować ingest/SSE, sterowania agentem, Identity, OSRM, Angular ani Analytics bez nowego zadania. Nie tworzyć pustych modułów.
 - Źródła kontraktów: `docs/architecture/KONTRAKTY.md`, nadrzędne korekty w ADR 015, wykonany kontrakt `contracts/public/v1/openapi.json`. `contracts/design/openapi.json` opisuje także przyszłe etapy; obecność ścieżki nie oznacza implementacji.
 - Engine jest właścicielem kwalifikacji. Backend może tylko ograniczyć ważność; demonstration/replay/held nie stają się live. Unknown/gap nie są free. Zachować F01–F05/F01-R1 i R01–R04.

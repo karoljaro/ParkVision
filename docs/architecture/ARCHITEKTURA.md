@@ -1,5 +1,7 @@
 # ParkVision v0.4 — System Architecture & Technology Selection
 
+> Aktualizacja Engine v0.3.3: [ADR017](adr/017-publication-identity.md) wdraża tożsamość publikacji source v2 przed Package 2; dalsze analizy baseline v0.3.2 poniżej są historyczne.
+
 > Aktualizacja Package 1: [ADR 015](adr/015-contract-hardening.md) ma pierwszeństwo w sprawach cursorów, URL, fencing, rozmiarów, idempotencji i powiązania publikacji. Poniższe analizy technologiczne i historyczne dowody zachowano jako podstawę decyzji. Implementowane M0/M1 opisuje [roadmapa](ROADMAP.md).
 
 Data odniesienia: **4 grudnia 2026, Europe/Warsaw**. Status: **PARKVISION V0.4 SYSTEM ARCHITECTURE & TECHNOLOGY SELECTION READY FOR REVIEW**.
@@ -14,7 +16,7 @@ To architektura systemu z zaimplementowanym fundamentem M0–M1; odbiór całego
 
 M0 i M1 są zaimplementowane: host .NET11, EF/Npgsql11, PostgreSQL18.7/PostGIS3.7.0, jawne migracje, lokalne kontenery i read-only katalog. Mapy są immutable bytea/projekcjami w DB ([ADR016](adr/016-artifacts-and-toolchain.md)); model zachowuje historyczne członkostwo i timezone konfiguracji. Publiczny API jest opisany w [eksporcie działającego hosta](../../contracts/public/v1/openapi.json). Lokalny import nie nadaje uwierzytelnionych approval i obsługuje jawny profil demonstration. Wyniki wykonania i ograniczenia są w osobnym raporcie poza repozytorium.
 
-M2–M7 pozostają planem. W szczególności jednoznaczna tożsamość atomowej publikacji nie jest osiągalna przez samo dopasowanie treści obecnego snapshotu; [ADR015](adr/015-contract-hardening.md) zawiera reprodukcję i propozycję wymagającą osobnej autoryzacji Engine. Package 1 nie implementuje ingest i nie wznawia dostępności ze starych danych.
+M2–M7 pozostają planem. A01 historycznego v1 potwierdzono ponownie na baseline Package 1. Osobno autoryzowany Engine v0.3.3 dodaje atomową tożsamość w source v2 ([ADR017](adr/017-publication-identity.md)); zgodność transportu i pełny Agent nadal wymagają M2. Package 1 nie implementuje ingest i nie wznawia dostępności ze starych danych.
 
 ## 1. Stan źródeł i zakres weryfikacji
 

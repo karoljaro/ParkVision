@@ -1,5 +1,7 @@
 # ParkVision v0.4 — kontrakty integracyjne i scenariusze
 
+> Aktualizacja Engine v0.3.3: [ADR017](adr/017-publication-identity.md) definiuje source v2 i ma pierwszeństwo w zakresie atomowej tożsamości publikacji.
+
 > Aktualizacja Package 1: [ADR 015](adr/015-contract-hardening.md) ma pierwszeństwo w sprawach cursorów, URL, fencing, rozmiarów, idempotencji i powiązania publikacji. Poniższe analizy technologiczne i historyczne dowody zachowano jako podstawę decyzji. Implementowane M0/M1 opisuje [roadmapa](ROADMAP.md).
 
 Status: projekt do przeglądu, 4 grudnia 2026. Powiązanie: [architektura i ADR](ARCHITEKTURA.md), [projekt OpenAPI 3.1](../../contracts/design/openapi.json). Przykłady są syntetyczne; identyfikatory, współrzędne i czasy nie zatwierdzają rzeczywistego parkingu. Definicje mostu nie zmieniają istniejącego schematu Engine v1.
@@ -9,7 +11,7 @@ Status: projekt do przeglądu, 4 grudnia 2026. Powiązanie: [architektura i ADR]
 | Pole | Znaczenie i zakres |
 | --- | --- |
 | `bridge_version` | Wersja envelope agenta, początkowo 1; niezależna od pakietu Engine |
-| `schema_version` w source | Istniejący schemat Engine, obecnie 1 |
+| `schema_version` w source | Schemat konkretnego źródła: publikacja runtime 2; map/config/observation nadal 1 |
 | `map_id + map_revision` | Niezmienna geometria; revision jest dodatnią liczbą, nie numerem próbki |
 | `parking_id + slot_id` | Fizyczne miejsce, niezależne od feature ID i kamery |
 | `parking_id + camera_id` | Kamera; ta sama nazwa może istnieć w innym parkingu |
@@ -22,7 +24,7 @@ Status: projekt do przeglądu, 4 grudnia 2026. Powiązanie: [architektura i ADR]
 | `source_sequence`, `source_pts_seconds` | Tożsamość/czas próbki źródła, nie kursor publicznego API |
 | `stream_epoch + sequence` | Porządek publicznych zmian jednego parkingu, niezależny od event_index |
 
-Liczby sekwencji/generation w nowych protokołach są **ciągami cyfr dziesiętnych**, aby nie tracić precyzji JS powyżej 2^53. Porównuje się je jako BigInt/integer, nigdy leksykograficznie. Source JSON Engine zachowuje obecne liczby JSON, a adapter parsuje je bez utraty precyzji. ID domenowe pozostają stringami, bez normalizacji Unicode, ucinania i sklejania par do nieodwracalnego klucza. URL koduje poszczególne ID kanonicznym tokenem z ADR 015; wewnętrznie klucz to para/tuple.
+Liczby sekwencji/generation w nowych protokołach są **ciągami cyfr dziesiętnych**, aby nie tracić precyzji JS powyżej 2^53. Porównuje się je jako BigInt/integer, nigdy leksykograficznie. Source v2 zapisuje publication.event_index i journal.event_index jako kanoniczne decimal-string uint64. Historyczny v1 zachowuje liczby JSON; nie dopisuje mu się tożsamości. Pozostałe numery źródłowe zachowują własne kontrakty. ID domenowe pozostają stringami, bez normalizacji Unicode, ucinania i sklejania par do nieodwracalnego klucza. URL koduje poszczególne ID kanonicznym tokenem z ADR 015; wewnętrznie klucz to para/tuple.
 
 Nowy envelope ma ścisły schemat i limit 6 MiB envelope i 4 MiB dekodowanego snapshotu dla jednostki parkingu, 32 kamer i 10 000 slotów w profilu startowym. To limity adaptera, nie zmiana limitu Engine. Wyższy profil wymaga jawnej konfiguracji/testu. Liczby niefinitywne, duplicate JSON keys, powtórzone ID i obce referencje są błędem. Nieznane pola source Engine obsługiwane przez zadeklarowaną parę schematów; nie przepuszczać dowolnych pól do publicznego DTO.
 
@@ -32,7 +34,7 @@ MultiCameraRuntime zapisuje `map.json`, `snapshot.json`, `events.jsonl`, diagnos
 
 Snapshot zawiera `schema_version`, `kind=parkvision_multi_camera`, `run_id`, `mode`, `clock_domain`, `map_id`, `map_revision`, `as_of`, `published_at`, `slots`, `confirmed_free`, `cameras` i opcjonalnie `routing`. Kwalifikowany wiersz ma `state=free|occupied|unknown`, `confirmed_available`, `valid_until`, `authority_camera_id` i opcjonalne `estimate`. Dla zajętego `confirmed_available=false` nie oznacza braku kwalifikacji; kwalifikację wiersza potwierdza jego stan i ważny termin. Qualified row nie ma własnej source sequence ani pełnego stanu temporalnego.
 
-**Snapshot nie zawiera `event_index` ani `bundle_sequence`.** Dziennik ma `event`, `event_index`, `camera`, pola danego zdarzenia oraz pełne `snapshot`. Observation dodatkowo ma bundle/source sequence i `frame_result` z raw/temporal i pinami. Samo odczytanie snapshotu nie pozwala wymyślić numeru dispatch lub źródłowej obserwacji. Nie dodajemy tych pól do zaakceptowanego Engine.
+**W v2 snapshot zawiera `publication: {run_id, event_index}`; w historycznym v1 nie ma tej tożsamości. Snapshot nadal nie zawiera `bundle_sequence`.** Dziennik ma `event`, `event_index`, `camera`, pola danego zdarzenia oraz pełne `snapshot`. Observation dodatkowo ma bundle/source sequence i `frame_result` z raw/temporal i pinami. Samo odczytanie snapshotu nie pozwala wymyślić numeru dispatch lub źródłowej obserwacji. Zmiana v0.3.3 nie dodaje source sequence ani dispatch do snapshotu i nie zmienia dowodów kwalifikacji.
 
 Źródła: [publikacja runtime](<../../apps/engine/src/parkvision/occupancy/runtime.py:376>), [zapis atomowy](<../../apps/engine/src/parkvision/capture/occupancy_output.py:113>), [registry](<../../apps/engine/src/parkvision/occupancy/multicamera.py:241>).
 
@@ -41,7 +43,7 @@ Snapshot zawiera `schema_version`, `kind=parkvision_multi_camera`, `run_id`, `mo
 1. Agent jest właścicielem katalogu startowego konkretnego run; nie akceptuje wskazanego przez użytkownika dowolnego path. Sprawdza piny map/config/graph i żywy proces. Otwiera pliki bez podążania za nieoczekiwanymi symlinkami.
 2. Czyta tylko pełne linie JSONL zakończone LF. Niekompletna końcówka czeka na dopisanie. Wadliwa pełna linia, cofnięcie/truncation lub nieoczekiwana podmiana pliku oznacza błąd i wycofanie, nie pomijanie bez śladu.
 3. Waliduje ciągły `event_index` w run. Offset bajtowy i tożsamość pliku są checkpointem lokalnym, lecz klucz protokołu to run/index. Przy ponownym skanowaniu nie powiela wpisów. Brakująca historia oznacza audytowy gap i pełną resynchronizację, nigdy „nic się nie zmieniło”.
-4. Odczytuje atomowy snapshot i szuka rekordu journal o identycznym obiekcie `snapshot`. **Wiele dopasowań oznacza odmowę; nie wolno wybrać największego indexu. Pełne rozwiązanie wymaga osobno autoryzowanej decyzji opisanej w ADR 015.** Hash envelope dotyczy dokładnych bajtów snapshotu; do dopasowania używa równości strukturalnej z zachowaniem typów i liczb, ponieważ pliki mają inne formatowanie. Zapisany index pochodzi wyłącznie z dopasowanego rekordu.
+4. Dla source v2 odczytuje atomowy snapshot i jego jawną parę `(publication.run_id, publication.event_index)`. Sprawdza zgodność z top-level run_id, wybiera dokładnie ten rekord journal, weryfikuje wersje, index i cały obiekt journal.snapshot. Nie przypisuje tożsamości v1 przez dopasowanie treści, czas lub największy index; historyczny v1 nie spełnia nowej bramki. Hash envelope dotyczy dokładnych bajtów snapshotu; formatowanie journal.snapshot może być inne. [ADR017](adr/017-publication-identity.md) opisuje zakres uint64, restart i macierz kompatybilności.
 5. Jeśli journal wyprzedza snapshot, oczekuje na dopasowanie, np. do 1 s, i ponawia odczyt; nie publikuje write-ahead jako już widocznego snapshotu. Jeśli writer szybko poszedł dalej, może dopasować nowszą spójną parę, jawnie oznaczając pominięte pośrednie publikacje. Po crashu bez zgodnej pary lub po wygaśnięciu transportu wymaga nowego run. Własny odczyt nie naprawia/nie obcina dziennika Engine.
 6. Wysyła pełną publikację. Ponawia identyczne bajty envelope do potwierdzenia. Dopiero ACK z DB zatwierdza checkpoint dostawy. Po długim backlogu preferuje najnowszy spójny pełny stan, bez odtwarzania dawnych free jako bieżących; stare rekordy trafiają co najwyżej do diagnostyki z oryginalnym czasem.
 

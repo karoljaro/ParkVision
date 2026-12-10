@@ -1,6 +1,6 @@
 # ParkVision
 
-Backend systemu parkingowego v0.4, Package 1 (M0–M1), obok niezależnego ParkVision Engine v0.3.2. Katalog działa bez modeli ML, Torch i GPU. Stan dostępności, sterowanie agentem, SSE, Identity, routing, Angular i Analytics należą do kolejnych etapów.
+Backend systemu parkingowego v0.4, Package 1 (M0–M1), obok niezależnego ParkVision Engine v0.3.3. Katalog działa bez modeli ML, Torch i GPU. Stan dostępności, sterowanie agentem, SSE, Identity, routing, Angular i Analytics należą do kolejnych etapów.
 
 ## Uruchomienie lokalne
 
@@ -68,3 +68,5 @@ IANA timezone jest częścią rewizji. Collingwood ma America/Toronto, ClearPix 
 Backup: `pg_dump -Fc` obejmuje katalog, oryginały i projekcje; osobno chronić wolumen `api-keys` i sekrety. Restore wykonywać do nowej bazy, sprawdzić migracje i hashe, uruchomić smoke HTTP. W M2 restore będzie dodatkowo wymagał rotacji zewnętrznego installation_epoch i unieważnienia leases; sam dump nie zapewnia fencing.
 
 [Architektura](docs/architecture/ARCHITEKTURA.md), [kontrakty](docs/architecture/KONTRAKTY.md), [ADR015 i blokada przyszłego ingest](docs/architecture/adr/015-contract-hardening.md), [roadmapa](docs/architecture/ROADMAP.md), [pochodzenie](docs/architecture/PROVENANCE.md), [zasady pracy](AGENTS.md). Raport wykonania, logi i RESUME są poza repozytorium. Żadna część Package 1 nie zmienia źródeł Engine.
+
+Engine v0.3.3 przygotowuje source v2 z atomową tożsamością publikacji; [ADR017](docs/architecture/adr/017-publication-identity.md) opisuje kontrakt i granicę przyszłego Package 2. Package 1 pozostaje historycznie zaakceptowanym M0–M1; ingest i Agent nie są zaimplementowane.

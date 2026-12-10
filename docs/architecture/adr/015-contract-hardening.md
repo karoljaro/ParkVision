@@ -1,6 +1,6 @@
 # ADR 015 — Doprecyzowanie integracji Package 1
 
-Status: decyzje backendu przyjęte do implementacji; rozszerzenie źródła **proponowane, bez autoryzacji i bez zmian Engine**. Zakres kodu Package 1: walidacja fixture, identyfikatory i katalog. Ingest/realtime są M2–M3.
+Status: decyzje backendu przyjęte w Package 1; autoryzowane 10 grudnia 2026 rozszerzenie źródła Engine v0.3.3 opisuje [ADR017](017-publication-identity.md). Historyczna propozycja poniżej stanowi uzasadnienie, nie aktualny format. Zakres kodu Package 1: walidacja fixture, identyfikatory i katalog. Ingest/realtime są M2–M3.
 
 ## Tożsamość publikacji
 
@@ -46,4 +46,4 @@ M2: zapisywać wyłącznie faktycznie zmienione deadline/state, batchować wspó
 
 ## Gwarancje
 
-F01/F01-R1: exclusive deadline, żadnego odnowienia przez transport i braku resurrection. F02: revision-scoped area/frame/slot i jawne związki. F03: brak inferencji w API. F04/F05: geografia wyłącznie z geographic frame, jawne feature/map/parking ID i poprawne pierścienie/linie, odmowa niesplitowanego antymeridianu. R01: nie zmieniamy progu wieku ani zegara RTSP. R02: pary ID, pełne sesje, nowy run. R03: zagnieżdżona diagnostyka parking→camera. R04: brak nowej transformacji lub automatycznego approval. Źródła Engine pozostają byte-identical z baseline.
+F01/F01-R1: exclusive deadline, żadnego odnowienia przez transport i braku resurrection. F02: revision-scoped area/frame/slot i jawne związki. F03: brak inferencji w API. F04/F05: geografia wyłącznie z geographic frame, jawne feature/map/parking ID i poprawne pierścienie/linie, odmowa niesplitowanego antymeridianu. R01: nie zmieniamy progu wieku ani zegara RTSP. R02: pary ID, pełne sesje, nowy run. R03: zagnieżdżona diagnostyka parking→camera. R04: brak nowej transformacji lub automatycznego approval. Package 1 zachował źródła Engine byte-identical z baseline; osobna zmiana v0.3.3 dotyczy wyłącznie publikacji i jej konsumentów, zgodnie z ADR017.
