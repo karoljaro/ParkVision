@@ -1,0 +1,260 @@
+{
+  "schema_version": 2,
+  "map_id": "two-independent-parkings",
+  "map_revision": 1,
+  "clock_domain": "controlled_replay",
+  "as_of": "2000-01-01T00:00:02+00:00",
+  "slots": [
+    {
+      "parking_id": "clearpix-school-pilot",
+      "slot_id": "clearpix-front-01",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "clearpix-school-fixed-01",
+      "estimate": {
+        "state": "occupied",
+        "status": "confirmed",
+        "trust_mode": "demonstration",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "camera_id": "clearpix-school-fixed-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+        "configuration_revision": 2,
+        "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+      }
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "slot_id": "clearpix-front-02",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "clearpix-school-fixed-01",
+      "estimate": {
+        "state": "occupied",
+        "status": "confirmed",
+        "trust_mode": "demonstration",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "camera_id": "clearpix-school-fixed-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+        "configuration_revision": 2,
+        "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+      }
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "slot_id": "clearpix-front-03",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "clearpix-school-fixed-01",
+      "estimate": {
+        "state": "occupied",
+        "status": "confirmed",
+        "trust_mode": "demonstration",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "camera_id": "clearpix-school-fixed-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+        "configuration_revision": 2,
+        "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+      }
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "slot_id": "clearpix-front-04",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "clearpix-school-fixed-01",
+      "estimate": {
+        "state": "occupied",
+        "status": "confirmed",
+        "trust_mode": "demonstration",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "camera_id": "clearpix-school-fixed-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+        "configuration_revision": 2,
+        "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+      }
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "slot_id": "clearpix-front-05",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "clearpix-school-fixed-01",
+      "estimate": {
+        "state": "occupied",
+        "status": "confirmed",
+        "trust_mode": "demonstration",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "camera_id": "clearpix-school-fixed-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+        "configuration_revision": 2,
+        "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+      }
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "slot_id": "collingwood-hurontario-r03",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "collingwood-hurontario-01",
+      "estimate": null
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "slot_id": "collingwood-hurontario-r04",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "collingwood-hurontario-01",
+      "estimate": null
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "slot_id": "collingwood-hurontario-r05",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "collingwood-hurontario-01",
+      "estimate": null
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "slot_id": "collingwood-hurontario-r06",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "collingwood-hurontario-01",
+      "estimate": null
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "slot_id": "collingwood-hurontario-r07",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "collingwood-hurontario-01",
+      "estimate": null
+    },
+    {
+      "parking_id": "collingwood-hurontario",
+      "slot_id": "collingwood-hurontario-r08",
+      "state": "unknown",
+      "confirmed_available": false,
+      "valid_until": null,
+      "authority_camera_id": "collingwood-hurontario-01",
+      "estimate": null
+    }
+  ],
+  "confirmed_free": 0,
+  "kind": "parkvision_multi_camera",
+  "run_id": "5df6bbe7ac3b4dc790bacfb2a429e052",
+  "mode": "offline",
+  "published_at": "2026-12-10T20:07:18.175056+00:00",
+  "cameras": [
+    {
+      "parking_id": "collingwood-hurontario",
+      "camera_id": "collingwood-hurontario-01",
+      "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/8759f983f52ee133d90cbafb6187474505395e2004c30452e184d99f5af1801a/0",
+      "health": "streaming",
+      "trust_mode": "demonstration",
+      "precision": "fp32",
+      "backend": "acpds-rcnn",
+      "requested_device": "cpu",
+      "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+      "counts": {
+        "dispatched": 3,
+        "completed": 2,
+        "failed": 0,
+        "expired": 0,
+        "discarded": 0,
+        "successful_inferences": 2,
+        "inference_errors": 0,
+        "gated": 0,
+        "decoded": 5,
+        "dropped": 0,
+        "skipped": 116
+      },
+      "latency_seconds": {
+        "p50": 2.588764278999861,
+        "p95": 2.622575132500015,
+        "p99": 2.625580541700028
+      },
+      "source_clock": {
+        "kind": "pts",
+        "source_origin_pts": 0.0,
+        "coordinator_origin": "2000-01-01T00:00:00+00:00",
+        "offset_seconds": 0.0
+      },
+      "latency_basis": "dispatch_to_result",
+      "latency_window_capacity": 4096,
+      "latency_window_samples": 2,
+      "coordinator_age_seconds": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "frame_buffer_capacity": 1,
+      "decoder_in_progress_capacity": 1,
+      "queued_frames": 1,
+      "inflight_jobs": 1,
+      "maximum_inflight_jobs": 1
+    },
+    {
+      "parking_id": "clearpix-school-pilot",
+      "camera_id": "clearpix-school-fixed-01",
+      "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+      "health": "streaming",
+      "trust_mode": "demonstration",
+      "precision": "fp32",
+      "backend": "acpds-rcnn",
+      "requested_device": "cpu",
+      "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+      "counts": {
+        "dispatched": 3,
+        "completed": 3,
+        "failed": 0,
+        "expired": 0,
+        "discarded": 0,
+        "successful_inferences": 3,
+        "inference_errors": 0,
+        "gated": 0,
+        "decoded": 5,
+        "dropped": 0,
+        "skipped": 20
+      },
+      "latency_seconds": {
+        "p50": 5.081329141999959,
+        "p95": 5.136978592699506,
+        "p99": 5.141925210539466
+      },
+      "source_clock": {
+        "kind": "pts",
+        "source_origin_pts": 0.0,
+        "coordinator_origin": "2000-01-01T00:00:00+00:00",
+        "offset_seconds": 0.0
+      },
+      "latency_basis": "dispatch_to_result",
+      "latency_window_capacity": 4096,
+      "latency_window_samples": 3,
+      "coordinator_age_seconds": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "frame_buffer_capacity": 1,
+      "decoder_in_progress_capacity": 1,
+      "queued_frames": 1,
+      "inflight_jobs": 0,
+      "maximum_inflight_jobs": 1
+    }
+  ],
+  "publication": {
+    "run_id": "5df6bbe7ac3b4dc790bacfb2a429e052",
+    "event_index": "5"
+  }
+}

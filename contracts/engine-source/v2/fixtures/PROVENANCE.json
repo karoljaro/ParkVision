@@ -1,0 +1,30 @@
+{
+  "classification": "actual Engine v0.3.3 candidate offline demonstration; not field-qualified availability",
+  "source": "/home/karoljaron/Dokumenty/ChatGPT/System parkingowy/parkvision-engine-v033-publication-identity-20261210/evidence/runtime/candidate-installed/events.jsonl",
+  "installed_wheel": {
+    "wheel": "parkvision_engine-0.3.3-py3-none-any.whl",
+    "sha256": "9340a5e0336bea9ba871159e5d386d2f8512ec8d3e43f2169e24a6b972e21f71",
+    "package_files": 76,
+    "source_mismatches": []
+  },
+  "source_sha256": "51aa321a99ecffdfc794b074f0339ad1141428aa8119b7ba7a866eebef732322",
+  "publication": {
+    "run_id": "5df6bbe7ac3b4dc790bacfb2a429e052",
+    "event_index": "5"
+  },
+  "system_baseline": "7ccc4be0afcb2e11d4d4f308cb7c165dd98bfc5f",
+  "engine_reference_baseline": "ed37a34eadc2c60d16aea2f5939b0d5d1fc48984",
+  "input_manifest": {
+    "manifest": "/home/karoljaron/Dokumenty/ChatGPT/System parkingowy/parkvision-engine-v03-2026-12-03/evidence/independent-demo-inputs/manifest.json",
+    "manifest_sha256": "5fd45334c635d99d7bc34bc134ec3c706c5ad8c2651fd63fe18bd5a2938cfdc5",
+    "limit_per_camera": 12,
+    "mode": "offline",
+    "device": "cpu",
+    "source": "/home/karoljaron/Dokumenty/ChatGPT/System parkingowy/parkvision-engine-v033-publication-identity-20261210/work/install-base-final"
+  },
+  "transformation": "Selected complete successful journal event and its exact snapshot object; only pretty JSON formatting. No identity assigned to any v1 artifact.",
+  "files": {
+    "runtime.snapshot.json": "a2f85508d2981e75aa5baf147923014c32e0541f663bb3edd5e052ffe53eeefc",
+    "runtime.event.json": "4abab9f82e5d1634a8a937df477cb6ca126f48509929e99987e2314a91057cb5"
+  }
+}

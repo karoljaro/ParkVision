@@ -94,14 +94,65 @@ public sealed record SourceMap(int SchemaVersion, string Kind, string Id, int Re
         else if (shape != "Point" || cs.Length != 1) throw new InvalidDataException("Invalid shape.");
     }
 }
+public sealed record PublicationIdentity(string RunId, ulong EventIndex);
+
 public static class RuntimeSource
 {
+    public static PublicationIdentity? Identity(JsonElement s, bool allowLegacy = true)
+    {
+        var version = s.GetProperty("schema_version").GetInt32();
+        if (version == 1 && allowLegacy)
+        {
+            if (s.TryGetProperty("publication", out _)) throw new InvalidDataException("Legacy identity is not supported.");
+            return null;
+        }
+        if (version != 2) throw new InvalidDataException("Unsupported runtime schema.");
+        var p = s.GetProperty("publication");
+        if (p.ValueKind != JsonValueKind.Object || p.EnumerateObject().Count() != 2) throw new InvalidDataException("Invalid publication identity.");
+        var run = p.GetProperty("run_id").GetString();
+        if (run is null || run.Length != 32 || run.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f')) || run != s.GetProperty("run_id").GetString()) throw new InvalidDataException("Conflicting publication run_id.");
+        return new(run, Index(p.GetProperty("event_index")));
+    }
+
+    static ulong Index(JsonElement value)
+    {
+        var text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (text is null || text.Length is < 1 or > 20 || text.Any(c => c is < '0' or > '9') || (text.Length > 1 && text[0] == '0') || !ulong.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)) throw new InvalidDataException("Invalid publication event_index.");
+        return index;
+    }
+
     public static void Validate(byte[] bytes)
     {
-        using var doc = WireJson.Parse(bytes, 4 * 1024 * 1024); var s = doc.RootElement;
-        if (s.GetProperty("schema_version").GetInt32() != 1 || s.GetProperty("kind").GetString() != "parkvision_multi_camera") throw new InvalidDataException("Unsupported runtime schema.");
-        DomainId.Validate(s.GetProperty("map_id").GetString()!);
-        var ids = new HashSet<(string, string)>(); foreach (var row in s.GetProperty("slots").EnumerateArray()) { if (!ids.Add((DomainId.Validate(row.GetProperty("parking_id").GetString()!), DomainId.Validate(row.GetProperty("slot_id").GetString()!)))) throw new InvalidDataException("Duplicate slot."); var state = row.GetProperty("state").GetString(); if (state is not ("free" or "occupied" or "unknown") || (row.GetProperty("confirmed_available").GetBoolean() && state != "free")) throw new InvalidDataException("Invalid qualification."); }
-        var cameras = new HashSet<(string, string)>(); foreach (var c in s.GetProperty("cameras").EnumerateArray()) if (!cameras.Add((DomainId.Validate(c.GetProperty("parking_id").GetString()!), DomainId.Validate(c.GetProperty("camera_id").GetString()!)))) throw new InvalidDataException("Duplicate camera.");
+        try
+        {
+            using var doc = WireJson.Parse(bytes, 4 * 1024 * 1024); var s = doc.RootElement;
+            if (s.GetProperty("kind").GetString() != "parkvision_multi_camera") throw new InvalidDataException("Unsupported runtime kind.");
+            _ = Identity(s);
+            DomainId.Validate(s.GetProperty("map_id").GetString()!);
+            var ids = new HashSet<(string, string)>(); foreach (var row in s.GetProperty("slots").EnumerateArray()) { if (!ids.Add((DomainId.Validate(row.GetProperty("parking_id").GetString()!), DomainId.Validate(row.GetProperty("slot_id").GetString()!)))) throw new InvalidDataException("Duplicate slot."); var state = row.GetProperty("state").GetString(); if (state is not ("free" or "occupied" or "unknown") || (row.GetProperty("confirmed_available").GetBoolean() && state != "free")) throw new InvalidDataException("Invalid qualification."); }
+            var cameras = new HashSet<(string, string)>(); foreach (var c in s.GetProperty("cameras").EnumerateArray()) if (!cameras.Add((DomainId.Validate(c.GetProperty("parking_id").GetString()!), DomainId.Validate(c.GetProperty("camera_id").GetString()!)))) throw new InvalidDataException("Duplicate camera.");
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or OverflowException) { throw new InvalidDataException("Invalid runtime publication.", e); }
+    }
+
+    public static void ValidateJournal(byte[] bytes, byte[]? currentSnapshot = null)
+    {
+        try
+        {
+            using var doc = WireJson.Parse(bytes); var e = doc.RootElement; var s = e.GetProperty("snapshot");
+            if (e.GetProperty("event").ValueKind != JsonValueKind.String || string.IsNullOrEmpty(e.GetProperty("event").GetString())) throw new InvalidDataException("Invalid journal event type.");
+            Validate(Encoding.UTF8.GetBytes(s.GetRawText()));
+            if (e.GetProperty("schema_version").GetInt32() != s.GetProperty("schema_version").GetInt32()) throw new InvalidDataException("Conflicting journal schema.");
+            var identity = Identity(s);
+            if (identity is not null && identity.EventIndex != Index(e.GetProperty("event_index"))) throw new InvalidDataException("Conflicting journal index.");
+            if (identity is null && (e.GetProperty("event_index").ValueKind != JsonValueKind.Number || !e.GetProperty("event_index").TryGetUInt64(out _))) throw new InvalidDataException("Invalid legacy journal index.");
+            if (currentSnapshot is not null)
+            {
+                Validate(currentSnapshot);
+                using var current = WireJson.Parse(currentSnapshot);
+                if (!JsonElement.DeepEquals(s, current.RootElement)) throw new InvalidDataException("Conflicting journal snapshot.");
+            }
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or OverflowException) { throw new InvalidDataException("Invalid runtime journal.", e); }
     }
 }

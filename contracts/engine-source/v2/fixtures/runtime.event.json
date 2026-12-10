@@ -1,0 +1,913 @@
+{
+  "schema_version": 2,
+  "event": "observation",
+  "event_index": "5",
+  "camera": [
+    "clearpix-school-pilot",
+    "clearpix-school-fixed-01"
+  ],
+  "bundle_sequence": 2,
+  "source_pts_seconds": 2.0,
+  "source_sequence": 12,
+  "timing_seconds": {},
+  "frame_result": {
+    "configuration_revision": 2,
+    "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793",
+    "trust_mode": "demonstration",
+    "precision": "fp32",
+    "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+    "source_id": "b8c60f65fa7e1f09f8aed0396800c618b29bf75320f2f30cc3603ee83c6b0976",
+    "image_sha256": "d6d0f1ed5aa4df7afa6dbc989afff26d715eb7b6ecdcfcbdb6be6dc77881c0a5",
+    "raw": {
+      "clearpix-front-01": {
+        "raw": "occupied",
+        "reason": null,
+        "p_occupied": 0.9999998807907104,
+        "assigned": [
+          2
+        ],
+        "competing": [],
+        "uncertain": [],
+        "occluders": [],
+        "estimate": "occupied",
+        "temporal": "stable"
+      },
+      "clearpix-front-02": {
+        "raw": "occupied",
+        "reason": null,
+        "p_occupied": 0.9999998807907104,
+        "assigned": [],
+        "competing": [],
+        "uncertain": [
+          21
+        ],
+        "occluders": [],
+        "estimate": "occupied",
+        "temporal": "stable"
+      },
+      "clearpix-front-03": {
+        "raw": "occupied",
+        "reason": null,
+        "p_occupied": 0.9992904663085938,
+        "assigned": [
+          6
+        ],
+        "competing": [],
+        "uncertain": [],
+        "occluders": [],
+        "estimate": "occupied",
+        "temporal": "stable"
+      },
+      "clearpix-front-04": {
+        "raw": "occupied",
+        "reason": null,
+        "p_occupied": 1.0,
+        "assigned": [
+          11
+        ],
+        "competing": [],
+        "uncertain": [],
+        "occluders": [],
+        "estimate": "occupied",
+        "temporal": "stable"
+      },
+      "clearpix-front-05": {
+        "raw": "occupied",
+        "reason": null,
+        "p_occupied": 0.9999998807907104,
+        "assigned": [],
+        "competing": [],
+        "uncertain": [
+          20
+        ],
+        "occluders": [],
+        "estimate": "occupied",
+        "temporal": "stable"
+      }
+    },
+    "detections": [
+      {
+        "bbox": [
+          324.4888000488281,
+          647.481689453125,
+          1445.67626953125,
+          1063.9439697265625
+        ],
+        "score": 0.9986324906349182,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          161.3538818359375,
+          177.3143768310547,
+          237.10841369628906,
+          210.01528930664062
+        ],
+        "score": 0.9980040192604065,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          722.2862548828125,
+          365.155029296875,
+          993.383544921875,
+          505.0132751464844
+        ],
+        "score": 0.9979941844940186,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1811.4569091796875,
+          356.5430603027344,
+          1920.0,
+          480.84490966796875
+        ],
+        "score": 0.9956412315368652,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          79.21659851074219,
+          171.99269104003906,
+          164.8940887451172,
+          209.93936157226562
+        ],
+        "score": 0.9948840737342834,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          9.783413887023926,
+          167.3428955078125,
+          86.05126953125,
+          208.9971160888672
+        ],
+        "score": 0.9934607744216919,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1098.932861328125,
+          319.6752624511719,
+          1315.02734375,
+          474.6778869628906
+        ],
+        "score": 0.9932936429977417,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1677.235107421875,
+          352.9576416015625,
+          1852.033203125,
+          441.02288818359375
+        ],
+        "score": 0.9923410415649414,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1534.169189453125,
+          337.521240234375,
+          1699.736328125,
+          415.7149963378906
+        ],
+        "score": 0.991961658000946,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          647.3714599609375,
+          327.2106628417969,
+          860.3416748046875,
+          439.409912109375
+        ],
+        "score": 0.9876565933227539,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1327.0919189453125,
+          300.0513610839844,
+          1423.5372314453125,
+          361.529296875
+        ],
+        "score": 0.9855683445930481,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1287.688720703125,
+          392.87420654296875,
+          1483.168212890625,
+          537.7664794921875
+        ],
+        "score": 0.9828910827636719,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          232.92459106445312,
+          177.60986328125,
+          289.83392333984375,
+          205.42971801757812
+        ],
+        "score": 0.9825767874717712,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1393.39697265625,
+          295.5677795410156,
+          1573.9979248046875,
+          382.00628662109375
+        ],
+        "score": 0.9813886880874634,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          567.3485717773438,
+          283.3389587402344,
+          784.4832763671875,
+          400.475341796875
+        ],
+        "score": 0.9807286858558655,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1130.467041015625,
+          253.29698181152344,
+          1282.007568359375,
+          322.2876281738281
+        ],
+        "score": 0.9636496901512146,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1235.3099365234375,
+          281.7947692871094,
+          1368.4190673828125,
+          338.8045654296875
+        ],
+        "score": 0.9620184898376465,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          855.5031127929688,
+          299.1409606933594,
+          1033.208984375,
+          371.6319885253906
+        ],
+        "score": 0.9593591094017029,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          282.25799560546875,
+          191.52581787109375,
+          378.1392517089844,
+          242.19786071777344
+        ],
+        "score": 0.9576908946037292,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          390.9989013671875,
+          221.55372619628906,
+          490.7065734863281,
+          308.8000793457031
+        ],
+        "score": 0.9571735858917236,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1500.216796875,
+          427.9709167480469,
+          1707.15673828125,
+          602.6050415039062
+        ],
+        "score": 0.9493951797485352,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          916.3020629882812,
+          307.1247863769531,
+          1118.8646240234375,
+          450.6638488769531
+        ],
+        "score": 0.9311809539794922,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1525.1236572265625,
+          306.0320129394531,
+          1625.341552734375,
+          341.59771728515625
+        ],
+        "score": 0.9268196821212769,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          442.92681884765625,
+          235.61224365234375,
+          589.6113891601562,
+          323.970703125
+        ],
+        "score": 0.915216863155365,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1482.2198486328125,
+          261.27337646484375,
+          1537.203125,
+          302.463134765625
+        ],
+        "score": 0.9019275307655334,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          357.8937072753906,
+          209.96351623535156,
+          465.6854553222656,
+          276.381103515625
+        ],
+        "score": 0.8751969933509827,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1042.3779296875,
+          168.88296508789062,
+          1101.351806640625,
+          193.6625518798828
+        ],
+        "score": 0.874906599521637,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          786.4695434570312,
+          265.1787414550781,
+          973.8255615234375,
+          341.6347961425781
+        ],
+        "score": 0.8720016479492188,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          267.72509765625,
+          183.05224609375,
+          365.92120361328125,
+          220.74429321289062
+        ],
+        "score": 0.8696538805961609,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          768.2644653320312,
+          163.89404296875,
+          835.013671875,
+          191.84136962890625
+        ],
+        "score": 0.8679047226905823,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          945.73193359375,
+          171.80548095703125,
+          1006.304443359375,
+          190.7454833984375
+        ],
+        "score": 0.8580178618431091,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          138.0515594482422,
+          161.24620056152344,
+          189.16737365722656,
+          183.86900329589844
+        ],
+        "score": 0.8500075340270996,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1726.5025634765625,
+          319.5402526855469,
+          1899.752685546875,
+          376.1072082519531
+        ],
+        "score": 0.8266295790672302,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          526.5400390625,
+          269.9182434082031,
+          630.8230590820312,
+          358.647705078125
+        ],
+        "score": 0.8252441883087158,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          327.1288757324219,
+          200.19287109375,
+          394.8310546875,
+          251.9883270263672
+        ],
+        "score": 0.8246135115623474,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          926.0653686523438,
+          220.39659118652344,
+          1003.8365478515625,
+          272.9853515625
+        ],
+        "score": 0.8041436672210693,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1260.533935546875,
+          218.685546875,
+          1318.635009765625,
+          257.9729309082031
+        ],
+        "score": 0.7865787744522095,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          750.8507080078125,
+          264.5061950683594,
+          863.6882934570312,
+          327.6810302734375
+        ],
+        "score": 0.7691634297370911,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1027.396484375,
+          227.6581268310547,
+          1163.8812255859375,
+          307.8511962890625
+        ],
+        "score": 0.7685171961784363,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1690.5277099609375,
+          290.8138122558594,
+          1763.6734619140625,
+          320.7039489746094
+        ],
+        "score": 0.7679668068885803,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          562.1624145507812,
+          176.49264526367188,
+          623.1077270507812,
+          207.96859741210938
+        ],
+        "score": 0.7404227256774902,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          450.5104675292969,
+          192.99844360351562,
+          579.6761474609375,
+          234.1837921142578
+        ],
+        "score": 0.7342662811279297,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          869.8577270507812,
+          166.00775146484375,
+          918.258544921875,
+          191.93325805664062
+        ],
+        "score": 0.7246814370155334,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          537.3754272460938,
+          266.8751525878906,
+          705.3176879882812,
+          356.1947021484375
+        ],
+        "score": 0.7245569825172424,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1550.0018310546875,
+          264.13262939453125,
+          1610.414306640625,
+          308.3712158203125
+        ],
+        "score": 0.7206560373306274,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1160.87890625,
+          216.09475708007812,
+          1216.4185791015625,
+          247.16307067871094
+        ],
+        "score": 0.7123151421546936,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          1270.249755859375,
+          266.06231689453125,
+          1362.6683349609375,
+          288.27935791015625
+        ],
+        "score": 0.695084810256958,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          696.7659912109375,
+          244.80010986328125,
+          831.4240112304688,
+          291.1018981933594
+        ],
+        "score": 0.6911189556121826,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          630.6040649414062,
+          226.57717895507812,
+          756.8899536132812,
+          274.8731384277344
+        ],
+        "score": 0.6878283023834229,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          805.189697265625,
+          201.29124450683594,
+          873.1055297851562,
+          248.8409881591797
+        ],
+        "score": 0.6870629191398621,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          372.876953125,
+          177.36373901367188,
+          424.1575012207031,
+          198.65310668945312
+        ],
+        "score": 0.6484060287475586,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          700.86767578125,
+          206.60609436035156,
+          791.613525390625,
+          247.92892456054688
+        ],
+        "score": 0.6187973022460938,
+        "category": "car"
+      },
+      {
+        "bbox": [
+          418.7401123046875,
+          189.6653594970703,
+          489.7118835449219,
+          213.24168395996094
+        ],
+        "score": 0.6040434241294861,
+        "category": "car"
+      }
+    ],
+    "temporal": {
+      "clearpix-front-01": {
+        "state": "occupied",
+        "status": "confirmed",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "diagnostic_only": false
+      },
+      "clearpix-front-02": {
+        "state": "occupied",
+        "status": "confirmed",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "diagnostic_only": false
+      },
+      "clearpix-front-03": {
+        "state": "occupied",
+        "status": "confirmed",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "diagnostic_only": false
+      },
+      "clearpix-front-04": {
+        "state": "occupied",
+        "status": "confirmed",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "diagnostic_only": false
+      },
+      "clearpix-front-05": {
+        "state": "occupied",
+        "status": "confirmed",
+        "valid_until": "2000-01-01T00:00:07+00:00",
+        "diagnostic_only": false
+      }
+    }
+  },
+  "snapshot": {
+    "schema_version": 2,
+    "map_id": "two-independent-parkings",
+    "map_revision": 1,
+    "clock_domain": "controlled_replay",
+    "as_of": "2000-01-01T00:00:02+00:00",
+    "slots": [
+      {
+        "parking_id": "clearpix-school-pilot",
+        "slot_id": "clearpix-front-01",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "clearpix-school-fixed-01",
+        "estimate": {
+          "state": "occupied",
+          "status": "confirmed",
+          "trust_mode": "demonstration",
+          "valid_until": "2000-01-01T00:00:07+00:00",
+          "camera_id": "clearpix-school-fixed-01",
+          "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+          "configuration_revision": 2,
+          "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+        }
+      },
+      {
+        "parking_id": "clearpix-school-pilot",
+        "slot_id": "clearpix-front-02",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "clearpix-school-fixed-01",
+        "estimate": {
+          "state": "occupied",
+          "status": "confirmed",
+          "trust_mode": "demonstration",
+          "valid_until": "2000-01-01T00:00:07+00:00",
+          "camera_id": "clearpix-school-fixed-01",
+          "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+          "configuration_revision": 2,
+          "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+        }
+      },
+      {
+        "parking_id": "clearpix-school-pilot",
+        "slot_id": "clearpix-front-03",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "clearpix-school-fixed-01",
+        "estimate": {
+          "state": "occupied",
+          "status": "confirmed",
+          "trust_mode": "demonstration",
+          "valid_until": "2000-01-01T00:00:07+00:00",
+          "camera_id": "clearpix-school-fixed-01",
+          "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+          "configuration_revision": 2,
+          "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+        }
+      },
+      {
+        "parking_id": "clearpix-school-pilot",
+        "slot_id": "clearpix-front-04",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "clearpix-school-fixed-01",
+        "estimate": {
+          "state": "occupied",
+          "status": "confirmed",
+          "trust_mode": "demonstration",
+          "valid_until": "2000-01-01T00:00:07+00:00",
+          "camera_id": "clearpix-school-fixed-01",
+          "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+          "configuration_revision": 2,
+          "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+        }
+      },
+      {
+        "parking_id": "clearpix-school-pilot",
+        "slot_id": "clearpix-front-05",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "clearpix-school-fixed-01",
+        "estimate": {
+          "state": "occupied",
+          "status": "confirmed",
+          "trust_mode": "demonstration",
+          "valid_until": "2000-01-01T00:00:07+00:00",
+          "camera_id": "clearpix-school-fixed-01",
+          "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+          "configuration_revision": 2,
+          "configuration_sha256": "5a77940e84cfff39265a24c0e12d3bb04e73a94da30427ad599345a97b09e793"
+        }
+      },
+      {
+        "parking_id": "collingwood-hurontario",
+        "slot_id": "collingwood-hurontario-r03",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "collingwood-hurontario-01",
+        "estimate": null
+      },
+      {
+        "parking_id": "collingwood-hurontario",
+        "slot_id": "collingwood-hurontario-r04",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "collingwood-hurontario-01",
+        "estimate": null
+      },
+      {
+        "parking_id": "collingwood-hurontario",
+        "slot_id": "collingwood-hurontario-r05",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "collingwood-hurontario-01",
+        "estimate": null
+      },
+      {
+        "parking_id": "collingwood-hurontario",
+        "slot_id": "collingwood-hurontario-r06",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "collingwood-hurontario-01",
+        "estimate": null
+      },
+      {
+        "parking_id": "collingwood-hurontario",
+        "slot_id": "collingwood-hurontario-r07",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "collingwood-hurontario-01",
+        "estimate": null
+      },
+      {
+        "parking_id": "collingwood-hurontario",
+        "slot_id": "collingwood-hurontario-r08",
+        "state": "unknown",
+        "confirmed_available": false,
+        "valid_until": null,
+        "authority_camera_id": "collingwood-hurontario-01",
+        "estimate": null
+      }
+    ],
+    "confirmed_free": 0,
+    "kind": "parkvision_multi_camera",
+    "run_id": "5df6bbe7ac3b4dc790bacfb2a429e052",
+    "mode": "offline",
+    "published_at": "2026-12-10T20:07:18.175056+00:00",
+    "cameras": [
+      {
+        "parking_id": "collingwood-hurontario",
+        "camera_id": "collingwood-hurontario-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/8759f983f52ee133d90cbafb6187474505395e2004c30452e184d99f5af1801a/0",
+        "health": "streaming",
+        "trust_mode": "demonstration",
+        "precision": "fp32",
+        "backend": "acpds-rcnn",
+        "requested_device": "cpu",
+        "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+        "counts": {
+          "dispatched": 3,
+          "completed": 2,
+          "failed": 0,
+          "expired": 0,
+          "discarded": 0,
+          "successful_inferences": 2,
+          "inference_errors": 0,
+          "gated": 0,
+          "decoded": 5,
+          "dropped": 0,
+          "skipped": 116
+        },
+        "latency_seconds": {
+          "p50": 2.588764278999861,
+          "p95": 2.622575132500015,
+          "p99": 2.625580541700028
+        },
+        "source_clock": {
+          "kind": "pts",
+          "source_origin_pts": 0.0,
+          "coordinator_origin": "2000-01-01T00:00:00+00:00",
+          "offset_seconds": 0.0
+        },
+        "latency_basis": "dispatch_to_result",
+        "latency_window_capacity": 4096,
+        "latency_window_samples": 2,
+        "coordinator_age_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "frame_buffer_capacity": 1,
+        "decoder_in_progress_capacity": 1,
+        "queued_frames": 1,
+        "inflight_jobs": 1,
+        "maximum_inflight_jobs": 1
+      },
+      {
+        "parking_id": "clearpix-school-pilot",
+        "camera_id": "clearpix-school-fixed-01",
+        "session_id": "multi/5df6bbe7ac3b4dc790bacfb2a429e052/f1eb2b3d1580740063a901469dd2034ff59da49d391ab976b2175c875f07e750/0",
+        "health": "streaming",
+        "trust_mode": "demonstration",
+        "precision": "fp32",
+        "backend": "acpds-rcnn",
+        "requested_device": "cpu",
+        "assets_sha256": "d28e10f86d58ca99db0e07e69e45843db8be0fa461d36835c011670b7158068a",
+        "counts": {
+          "dispatched": 3,
+          "completed": 3,
+          "failed": 0,
+          "expired": 0,
+          "discarded": 0,
+          "successful_inferences": 3,
+          "inference_errors": 0,
+          "gated": 0,
+          "decoded": 5,
+          "dropped": 0,
+          "skipped": 20
+        },
+        "latency_seconds": {
+          "p50": 5.081329141999959,
+          "p95": 5.136978592699506,
+          "p99": 5.141925210539466
+        },
+        "source_clock": {
+          "kind": "pts",
+          "source_origin_pts": 0.0,
+          "coordinator_origin": "2000-01-01T00:00:00+00:00",
+          "offset_seconds": 0.0
+        },
+        "latency_basis": "dispatch_to_result",
+        "latency_window_capacity": 4096,
+        "latency_window_samples": 3,
+        "coordinator_age_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "frame_buffer_capacity": 1,
+        "decoder_in_progress_capacity": 1,
+        "queued_frames": 1,
+        "inflight_jobs": 0,
+        "maximum_inflight_jobs": 1
+      }
+    ],
+    "publication": {
+      "run_id": "5df6bbe7ac3b4dc790bacfb2a429e052",
+      "event_index": "5"
+    }
+  }
+}
