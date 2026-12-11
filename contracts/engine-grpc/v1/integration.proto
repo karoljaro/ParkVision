@@ -1,0 +1,55 @@
+syntax = "proto3";
+package parkvision.integration.v1;
+option csharp_namespace = "ParkVision.Integration.V1";
+// M2.0 design. No production service is implemented by this contract.
+message CameraKey { string parking_id = 1; string camera_id = 2; }
+message Pin { string id = 1; uint64 revision = 2; bytes sha256 = 3; }
+message CameraSession { CameraKey camera = 1; string session_id = 2; Pin configuration = 3; }
+message SourceEvent { string event_type = 1; bytes journal_record_sha256 = 2; CameraKey camera = 3; optional uint64 bundle_sequence = 4; optional uint64 source_sequence = 5; optional double source_pts_seconds = 6; }
+message PublicationEnvelope {
+  uint32 envelope_version = 1;
+  string installation_epoch = 2;
+  string agent_id = 3;
+  string parking_id = 4;
+  optional uint64 fencing_generation = 5;
+  string lease_id = 6;
+  string agent_session_id = 7;
+  string run_id = 8;
+  optional uint64 event_index = 9;
+  Pin map = 10;
+  repeated CameraSession cameras = 11;
+  bytes snapshot_utf8 = 12;
+  bytes snapshot_sha256 = 13;
+  SourceEvent source_event = 14;
+  string forwarded_at_utc = 15;
+  optional uint32 clock_uncertainty_ms = 16;
+  SourceClass source_class = 17;
+  optional uint64 previous_observed_index = 18;
+  Gap history_gap = 19;
+  string source_kind = 20;
+}
+enum SourceClass { SOURCE_CLASS_UNSPECIFIED = 0; LIVE = 1; DEMONSTRATION = 2; REPLAY = 3; TEST = 4; HISTORICAL = 5; }
+message Gap { optional uint64 after_index = 1; uint64 before_index = 2; string reason = 3; }
+// Hash the EXACT envelope_wire, never parse/reserialize it for fingerprinting.
+// This includes all metadata and unknown wire bytes. Persist before first send.
+message FrozenPublication { bytes envelope_wire = 1; bytes envelope_sha256 = 2; }
+enum Disposition { DISPOSITION_UNSPECIFIED = 0; ACCEPTED = 1; DUPLICATE = 2; CONFLICT = 3; STALE = 4; FENCED = 5; REJECTED = 6; }
+message Receipt {
+  string installation_epoch = 1; string parking_id = 2; uint64 fencing_generation = 3;
+  string run_id = 4; uint64 event_index = 5; bytes envelope_sha256 = 6;
+  Disposition disposition = 7; optional uint64 commit_sequence = 8;
+  string code = 9; uint32 retry_after_ms = 10;
+}
+message OpenSession { string agent_id = 1; string parking_id = 2; string installation_epoch = 3; uint32 transport_version = 4; string agent_session_id = 5; string lease_id = 6; optional uint64 fencing_generation = 7; }
+message SessionGrant { string installation_epoch = 1; string parking_id = 2; string lease_id = 3; uint64 fencing_generation = 4; string agent_session_id = 5; uint32 lease_remaining_ms = 6; uint32 max_inflight_bytes = 7; uint32 max_inflight_messages = 8; }
+message Heartbeat { string lease_id = 1; uint64 fencing_generation = 2; string run_id = 3; uint64 heartbeat_sequence = 4; }
+message LeaseStatus { uint32 remaining_ms = 1; bool fenced = 2; }
+message AgentFrame { oneof body { OpenSession open = 1; FrozenPublication publication = 2; Heartbeat heartbeat = 3; } }
+message BackendFrame { oneof body { SessionGrant grant = 1; Receipt receipt = 2; LeaseStatus lease = 3; } }
+service PublicationIngest { rpc Connect(stream AgentFrame) returns (stream BackendFrame); }
+message ControlHello { string agent_id = 1; string installation_epoch = 2; }
+message Command { string command_id = 1; string parking_id = 2; string installation_epoch = 3; uint64 fencing_generation = 4; string desired_revision = 5; CommandKind kind = 6; bytes request = 7; string deadline_utc = 8; }
+enum CommandKind { COMMAND_KIND_UNSPECIFIED = 0; START = 1; STOP = 2; RESTART = 3; APPLY_CONFIGURATION = 4; ROUTE = 5; }
+message CommandResult { string command_id = 1; string parking_id = 2; uint64 fencing_generation = 3; string status = 4; bytes result = 5; }
+message ControlAgentFrame { oneof body { ControlHello hello = 1; CommandResult result = 2; } }
+service AgentControl { rpc Connect(stream ControlAgentFrame) returns (stream Command); }

@@ -1,0 +1,913 @@
+{
+  "enums": {
+    "parkvision.integration.v1.CommandKind": {
+      "reserved_names": [],
+      "reserved_ranges": [],
+      "values": {
+        "APPLY_CONFIGURATION": 4,
+        "COMMAND_KIND_UNSPECIFIED": 0,
+        "RESTART": 3,
+        "ROUTE": 5,
+        "START": 1,
+        "STOP": 2
+      }
+    },
+    "parkvision.integration.v1.Disposition": {
+      "reserved_names": [],
+      "reserved_ranges": [],
+      "values": {
+        "ACCEPTED": 1,
+        "CONFLICT": 3,
+        "DISPOSITION_UNSPECIFIED": 0,
+        "DUPLICATE": 2,
+        "FENCED": 5,
+        "REJECTED": 6,
+        "STALE": 4
+      }
+    },
+    "parkvision.integration.v1.SourceClass": {
+      "reserved_names": [],
+      "reserved_ranges": [],
+      "values": {
+        "DEMONSTRATION": 2,
+        "HISTORICAL": 5,
+        "LIVE": 1,
+        "REPLAY": 3,
+        "SOURCE_CLASS_UNSPECIFIED": 0,
+        "TEST": 4
+      }
+    }
+  },
+  "messages": {
+    "parkvision.integration.v1.AgentFrame": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "open",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.OpenSession"
+        },
+        "2": {
+          "label": 1,
+          "name": "publication",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.FrozenPublication"
+        },
+        "3": {
+          "label": 1,
+          "name": "heartbeat",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Heartbeat"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.BackendFrame": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "grant",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.SessionGrant"
+        },
+        "2": {
+          "label": 1,
+          "name": "receipt",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Receipt"
+        },
+        "3": {
+          "label": 1,
+          "name": "lease",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.LeaseStatus"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.CameraKey": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "camera_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.CameraSession": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "camera",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.CameraKey"
+        },
+        "2": {
+          "label": 1,
+          "name": "session_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "configuration",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Pin"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.Command": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "command_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "desired_revision",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "kind",
+          "oneof": null,
+          "optional": false,
+          "type": 14,
+          "type_name": ".parkvision.integration.v1.CommandKind"
+        },
+        "7": {
+          "label": 1,
+          "name": "request",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "8": {
+          "label": 1,
+          "name": "deadline_utc",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.CommandResult": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "command_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "status",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "result",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ControlAgentFrame": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "hello",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.ControlHello"
+        },
+        "2": {
+          "label": 1,
+          "name": "result",
+          "oneof": "body",
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.CommandResult"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ControlHello": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "agent_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.FrozenPublication": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "envelope_wire",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "envelope_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.Gap": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "after_index",
+          "oneof": "_after_index",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "before_index",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "reason",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.Heartbeat": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "lease_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "run_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "heartbeat_sequence",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.LeaseStatus": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "remaining_ms",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "fenced",
+          "oneof": null,
+          "optional": false,
+          "type": 8,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.OpenSession": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "agent_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "transport_version",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "agent_session_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "lease_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "7": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": "_fencing_generation",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.Pin": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "revision",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.PublicationEnvelope": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "envelope_version",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "10": {
+          "label": 1,
+          "name": "map",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Pin"
+        },
+        "11": {
+          "label": 3,
+          "name": "cameras",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.CameraSession"
+        },
+        "12": {
+          "label": 1,
+          "name": "snapshot_utf8",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "13": {
+          "label": 1,
+          "name": "snapshot_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "14": {
+          "label": 1,
+          "name": "source_event",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.SourceEvent"
+        },
+        "15": {
+          "label": 1,
+          "name": "forwarded_at_utc",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "16": {
+          "label": 1,
+          "name": "clock_uncertainty_ms",
+          "oneof": "_clock_uncertainty_ms",
+          "optional": true,
+          "type": 13,
+          "type_name": ""
+        },
+        "17": {
+          "label": 1,
+          "name": "source_class",
+          "oneof": null,
+          "optional": false,
+          "type": 14,
+          "type_name": ".parkvision.integration.v1.SourceClass"
+        },
+        "18": {
+          "label": 1,
+          "name": "previous_observed_index",
+          "oneof": "_previous_observed_index",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "19": {
+          "label": 1,
+          "name": "history_gap",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Gap"
+        },
+        "2": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "20": {
+          "label": 1,
+          "name": "source_kind",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "agent_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": "_fencing_generation",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "lease_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "7": {
+          "label": 1,
+          "name": "agent_session_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "8": {
+          "label": 1,
+          "name": "run_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "event_index",
+          "oneof": "_event_index",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.Receipt": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "10": {
+          "label": 1,
+          "name": "retry_after_ms",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "run_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "event_index",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "envelope_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "7": {
+          "label": 1,
+          "name": "disposition",
+          "oneof": null,
+          "optional": false,
+          "type": 14,
+          "type_name": ".parkvision.integration.v1.Disposition"
+        },
+        "8": {
+          "label": 1,
+          "name": "commit_sequence",
+          "oneof": "_commit_sequence",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "code",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.SessionGrant": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "lease_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "agent_session_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "lease_remaining_ms",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "7": {
+          "label": 1,
+          "name": "max_inflight_bytes",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "8": {
+          "label": 1,
+          "name": "max_inflight_messages",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.SourceEvent": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "event_type",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "journal_record_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "camera",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.CameraKey"
+        },
+        "4": {
+          "label": 1,
+          "name": "bundle_sequence",
+          "oneof": "_bundle_sequence",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "source_sequence",
+          "oneof": "_source_sequence",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "source_pts_seconds",
+          "oneof": "_source_pts_seconds",
+          "optional": true,
+          "type": 1,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    }
+  },
+  "services": {
+    "parkvision.integration.v1.AgentControl": {
+      "Connect": [
+        ".parkvision.integration.v1.ControlAgentFrame",
+        ".parkvision.integration.v1.Command",
+        true,
+        true
+      ]
+    },
+    "parkvision.integration.v1.PublicationIngest": {
+      "Connect": [
+        ".parkvision.integration.v1.AgentFrame",
+        ".parkvision.integration.v1.BackendFrame",
+        true,
+        true
+      ]
+    }
+  }
+}
