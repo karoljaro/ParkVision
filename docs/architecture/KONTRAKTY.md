@@ -1,5 +1,7 @@
 # ParkVision v0.4 — kontrakty integracyjne i scenariusze
 
+> M2.0: [ADR018](adr/018-grpc-integration.md) zastępuje projekt HTTP/JSON wewnętrznym gRPC/Protobuf. Poniższe sekcje 2–5 opisują docelowe M2.1/M2.2; działający backend nadal obejmuje tylko M0/M1. PoC nie jest produkcyjnym ingestem.
+
 > Aktualizacja Engine v0.3.3: [ADR017](adr/017-publication-identity.md) definiuje source v2 i ma pierwszeństwo w zakresie atomowej tożsamości publikacji.
 
 > Aktualizacja Package 1: [ADR 015](adr/015-contract-hardening.md) ma pierwszeństwo w sprawach cursorów, URL, fencing, rozmiarów, idempotencji i powiązania publikacji. Poniższe analizy technologiczne i historyczne dowody zachowano jako podstawę decyzji. Implementowane M0/M1 opisuje [roadmapa](ROADMAP.md).
@@ -10,7 +12,7 @@ Status: projekt do przeglądu, 4 grudnia 2026. Powiązanie: [architektura i ADR]
 
 | Pole | Znaczenie i zakres |
 | --- | --- |
-| `bridge_version` | Wersja envelope agenta, początkowo 1; niezależna od pakietu Engine |
+| `bridge_version` | Historyczny most HTTP v1; nowy transport ma package integration.v1 oraz envelope_version=1, niezależne od Engine |
 | `schema_version` w source | Schemat konkretnego źródła: publikacja runtime 2; map/config/observation nadal 1 |
 | `map_id + map_revision` | Niezmienna geometria; revision jest dodatnią liczbą, nie numerem próbki |
 | `parking_id + slot_id` | Fizyczne miejsce, niezależne od feature ID i kamery |
@@ -24,9 +26,9 @@ Status: projekt do przeglądu, 4 grudnia 2026. Powiązanie: [architektura i ADR]
 | `source_sequence`, `source_pts_seconds` | Tożsamość/czas próbki źródła, nie kursor publicznego API |
 | `stream_epoch + sequence` | Porządek publicznych zmian jednego parkingu, niezależny od event_index |
 
-Liczby sekwencji/generation w nowych protokołach są **ciągami cyfr dziesiętnych**, aby nie tracić precyzji JS powyżej 2^53. Porównuje się je jako BigInt/integer, nigdy leksykograficznie. Source v2 zapisuje publication.event_index i journal.event_index jako kanoniczne decimal-string uint64. Historyczny v1 zachowuje liczby JSON; nie dopisuje mu się tożsamości. Pozostałe numery źródłowe zachowują własne kontrakty. ID domenowe pozostają stringami, bez normalizacji Unicode, ucinania i sklejania par do nieodwracalnego klucza. URL koduje poszczególne ID kanonicznym tokenem z ADR 015; wewnętrznie klucz to para/tuple.
+Liczby sekwencji/generation w JSON REST/SSE są **ciągami cyfr dziesiętnych**, aby nie tracić precyzji JS powyżej 2^53; wewnętrzny Protobuf używa uint64. Porównuje się je jako BigInt/integer, nigdy leksykograficznie. Source v2 zapisuje publication.event_index i journal.event_index jako kanoniczne decimal-string uint64. Historyczny v1 zachowuje liczby JSON; nie dopisuje mu się tożsamości. Pozostałe numery źródłowe zachowują własne kontrakty. ID domenowe pozostają stringami, bez normalizacji Unicode, ucinania i sklejania par do nieodwracalnego klucza. URL koduje poszczególne ID kanonicznym tokenem z ADR 015; wewnętrznie klucz to para/tuple.
 
-Nowy envelope ma ścisły schemat i limit 6 MiB envelope i 4 MiB dekodowanego snapshotu dla jednostki parkingu, 32 kamer i 10 000 slotów w profilu startowym. To limity adaptera, nie zmiana limitu Engine. Wyższy profil wymaga jawnej konfiguracji/testu. Liczby niefinitywne, duplicate JSON keys, powtórzone ID i obce referencje są błędem. Nieznane pola source Engine obsługiwane przez zadeklarowaną parę schematów; nie przepuszczać dowolnych pól do publicznego DTO.
+Nowy envelope ma ścisły schemat i limit 6 MiB całej wiadomości gRPC, 64 KiB metadanych i 4 MiB oryginalnego snapshotu dla jednostki parkingu, 32 kamer i 10 000 slotów w profilu startowym. To limity adaptera, nie zmiana limitu Engine. Wyższy profil wymaga jawnej konfiguracji/testu. Liczby niefinitywne, duplicate JSON keys, powtórzone ID i obce referencje są błędem. Nieznane pola source Engine obsługiwane przez zadeklarowaną parę schematów; nie przepuszczać dowolnych pól do publicznego DTO.
 
 ## 2. Istniejące publikacje silnika
 
@@ -49,66 +51,56 @@ Snapshot zawiera `schema_version`, `kind=parkvision_multi_camera`, `run_id`, `mo
 
 Agent może pominąć pośrednie pełne stany w transporcie bieżącym, ponieważ każdy zastępuje całość. Utrata dokładnej historii jest osobnym faktem `history_gap`, nie ukrytą gwarancją exactly-once. Brak wymaganej pozycji sesji lub konfiguracji blokuje ingest, nie prowadzi do dopasowania po samej nazwie kamery.
 
-## 3. Envelope Engine–Backend v1
+## 3. gRPC integration.v1 — envelope, strumienie i trwały ACK
 
-`POST /internal/engine/v1/publications`, mTLS, parking przypisany certyfikatowi. Żądanie zawiera dokładny snapshot jako Base64, jego hash oraz tożsamość transportu. Base64 zachowuje bajty; nie służy do ukrycia danych. Nie wysyłamy obrazu.
+Jedno źródło kontraktu: [integration.proto](../../contracts/engine-grpc/v1/integration.proto). Source schema v2 i walidacja payloadu pozostają osobne. Nie ma produkcyjnego endpointu POST `/internal/engine/v1/publications`; stary JSON/Base64 i `contracts/engine-bridge/v1` są historycznymi przykładami, nie drugim działającym transportem. Publiczny REST/SSE ma własne DTO i allowlistę.
 
-```json
-{
-  "bridge_version": 1,
-  "agent_id": "gpu-host-01",
-  "parking_id": "parking-a",
-  "deployment_generation": "7",
-  "run_id": "run-a-20261204-01",
-  "event_index": "42",
-  "event_type": "observation",
-  "map_id": "map-a",
-  "map_revision": 3,
-  "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "snapshot_base64": "e30=",
-  "source_event": {"camera": null, "bundle_sequence": null, "source_sequence": null},
-  "history_gap": false,
-  "clock_uncertainty_ms": 100,
-  "forwarded_at": "2026-12-04T17:00:00.200Z"
-}
-```
+### Sesje i kierunki
 
-Powyższy skrócony przykład pokazuje pola: hash `aaaa…` i Base64 `{}` **nie tworzą poprawnej publikacji**. Pełny, spójny syntetyczny przykład jest osadzony w `openapi.json` (`BridgePublication` example). Pole `forwarded_at` jest diagnostyczne, nie czasem nowego dowodu. Źródłowy `published_at` pochodzi z dekodowanych bajtów.
+Agent otwiera `PublicationIngest.Connect` osobno na każdy przydzielony parking. Pierwszą i jedyną wiadomością otwarcia jest `OpenSession` z agent/parking/epoch/transport version. Backend mapuje certyfikat na enrollment i grant parkingu, sprawdza aktualny epoch i przydział jednostki; zwraca `SessionGrant` z lease, session, generation i credit. Drugi OpenSession, dane przed grant albo obca sesja są błędem protokołu. Jedna logiczna aktywna sesja na parking. Reconnect tego samego żywego Agenta przed terminem lease wymaga tej samej zarejestrowanej sesji i jednorazowego przejęcia streamu w DB (stary stream zamykany); stary stream nie jest źródłem nowej generacji. Po expiry/restart procesu nowy run/generation, unknown.
 
-Agent utrzymuje osobne prywatne połączenie z backendem. Nie ma globalnego topicu, do którego dowolny host może publikować dowolny parking. Backend sprawdza:
+Agent inicjuje też `AgentControl.Connect` dla autoryzowanego zestawu parkingów. Backend wysyła zamknięte polecenia z epoch, parking, generation, command_id, deadline i pinami; Agent odpowiada wynikiem pod tym samym ID. Routing jest przyszłą odmianą polecenia z deadline/pinami i kontrolą rozmiaru; wynik nie stanowi rezerwacji i backend ponownie sprawdza ważność celu. Konfiguracje są niezmiennymi hash-pinned artefaktami, pobieranymi w kontrolowanych porcjach przez rozszerzenie control, bez dowolnych URL lub ścieżek. Wersja1 rezerwuje `bytes request/result`, ale schemat konkretnych komend **musi** zostać dodany i zwalidowany przed M4/M5; sam opaque bytes nie upoważnia do wykonywania arbitralnego JSON/shell. Nie implementujemy tych operacji w M2.0.
 
-- certyfikat, agent_id, parking scope, niewygasły lease i aktualną generation;
-- zgodność run/map/config pins z observed deployment oraz kamer/sesji ze snapshotem;
-- SHA256 po Base64 decode, source schema/kind, pełny zakres slotów i jawny authority;
-- rosnący index i brak sprzecznej treści przy tym samym kluczu;
-- tryb czasu, czas publikacji i ograniczenia live; wszystkie sloty należą do dopuszczonego parkingu jednostki.
+### Zamrożenie i fingerprint
 
-Klucz idempotencji: `(agent_id,parking_id,deployment_generation,run_id,event_index)`. Identyczny klucz i hash całych bajtów envelope → `200 duplicate`, bez odświeżenia receipt/deadline. Inny hash → `409 publication_conflict`. Starszy nieznany index → `409 out_of_order`. Skok index jest dopuszczalny tylko dla pełnego snapshotu z `history_gap=true`; odnotowuje lukę historii, nie zmienia ważności. Kompletna tablica slotów zastępuje poprzednią; brak slotu znanego w mapie jest błędem pełnego snapshotu, a nie dziedziczeniem poprzedniego free.
+Agent waliduje payload i odpowiedni pełny rekord journal, następnie buduje envelope: epoch, cert-bound agent, pełny parking, generation, lease/session, run/index, map/hash, uporządkowane pełne pary kamer i sesji/config pins, oryginalne snapshot_utf8, SHA256 snapshotu, kontekst SourceEvent/hash journal, niezmienne forwarded_at/U/source_class i ewentualny gap. Piny są potwierdzane względem zatwierdzonego deploymentu, nie przyjmowane na wiarę z klienta. `forwarded_at` jest diagnostyczny, nie nową datą dowodu.
 
-`source_event` zawiera wyłącznie dostępne metadane dopasowanego rekordu: parę camera, bundle/source sequence; null gdy dane zdarzenie ich nie posiada. Nie przypisujemy heartbeatowi nowej próbki. Backend waliduje tę parę i sesję względem przypiętego manifestu i snapshotu; pełny rekord raw pozostaje lokalnie do diagnostyki.
+Raz wygenerowane `envelope_wire` zapisuje się atomowo z fsync pliku i katalogu w prywatnym spool **przed pierwszym send**. Fingerprint = SHA256 tych dokładnych bajtów. FrozenPublication zawiera tylko envelope_wire i fingerprint. Reconnect/retry nie regeneruje envelope, czasu ani metadanych. Backend hashuje oryginalny slice, waliduje cały envelope, a dopiero potem używa sparsowanych pól. Nieznane pola Protobuf są zachowane w bajtach/hashu; można ignorować tylko rozszerzenia uzgodnione jako semantycznie obojętne dla negocjowanej wersji. Nieznana wartość enum, brak wymaganej presence lub niezrozumiały feature wymagany dla bezpieczeństwa → REJECTED. Powtórzone singular/oneof wire fields, duplicate semantic camera keys i niekanoniczna tożsamość źródłowa są odrzucane przez planowany walidator wire/schema; standardowy parser last-one-wins sam tego nie zapewnia. PoC nie jest kompletnym walidatorem produkcyjnym.
 
-Transakcja blokuje wiersz aktywnej jednostki parkingu; ponownie sprawdza lease/generation, zapisuje inbox hash/checkpoint, bieżącą projekcję, kompaktowy fakt historii i zdarzenie stream. Po commit zwraca ACK. Nie wykonuje obliczeń Analytics. Wygasła generation nie może zmienić checkpointu ani aktywnego run.
+Optional uint64 rozróżnia nieobecny index od index0; enum0 nie jest live/accepted. Python int i C# ulong zachowują pełny zakres 0..18446744073709551615. W bazie source index/fencing: numeric(20,0) z CHECK zakresu; żadnego cast do signed bigint. Istniejące map/config revisions zachowują dotychczasowe dodatnie Int32, mimo szerszego typu wire; walidacja nie rozszerza ich semantyki. ID: pełne scalar UTF-8, max160 code points, collation C, bez normalizacji lub dzielenia slash. Par nie skleja się w string.
 
-```json
-{
-  "status": "accepted",
-  "event_index": "42",
-  "stream_epoch": "epoch-9",
-  "stream_sequence": "120",
-  "received_at": "2026-12-04T17:00:00.250Z"
-}
-```
+### Wyniki i transakcja
 
-Dziennik raw i obrazy nie są częścią tego endpointu. Diagnostyka używa osobnego ograniczonego DTO/metrów. Throughput w takim DTO ma dokładnie postać:
+Klucz inbox: `(installation_epoch,agent_id,parking_id,fencing_generation,run_id,event_index)`. Hash obejmuje pełny envelope, nie tylko payload. Po TLS/app authorization i walidacji struktury transakcja READ COMMITTED blokuje authority parkingu `FOR UPDATE`, **po uzyskaniu blokady** ponownie sprawdza backend-instance, epoch, grant, lease, generation/run/session i piny. Wszystkie ścieżki renewal/transfer/withdraw/config activation stosują ten sam lock order. Pierwszy poprawny envelope nowej sesji STARTING atomowo przypina nowy run (znany Agentowi po uruchomieniu Engine); pominięty index0 wymaga jawnego gap, nie odziedziczenia dawnego run. Potem sprawdza inbox i monotoniczny checkpoint; wstawia inbox/fingerprint, aktualizuje pełną projekcję, zapisuje kompaktowe fakty i outbox/SSE sequence; COMMIT z synchronous_commit=on poprzedza odpowiedź.
 
-```json
-{
-  "throughput_samples_per_second": {
-    "parking-a": {"camera-east": 0.99},
-    "parking-b": {"camera-east": 1.01}
-  }
-}
-```
+| Receipt | Znaczenie i skutki |
+| --- | --- |
+| ACCEPTED | Wszystkie skutki powyższej transakcji zatwierdzone; zwraca oryginalny commit_sequence |
+| DUPLICATE | Identyczny klucz/bajty już zatwierdzone w nadal poprawnym fence; oryginalny commit_sequence, bez ponownego TTL, faktu lub SSE |
+| CONFLICT | Ten sam klucz, inne envelope_wire; nic nie aktualizuje, incydent/spool quarantine |
+| STALE | Nieznany starszy index/nieaktualne wejście bez prawa do bieżącej projekcji; bez przesunięcia checkpointu |
+| FENCED | Nieaktualny epoch/generation/lease/run/session albo backend-instance; bez zapisu, również dla dawniej przyjętego duplicate |
+| REJECTED | Wadliwa wersja/schema/scope/pin/gap; code określa naprawialność, nie oznacza commit |
+
+Syntaktycznie wadliwa wiadomość: INVALID_ARGUMENT; brak TLS/app tożsamości: UNAUTHENTICATED/PERMISSION_DENIED; przekroczenie limitu: RESOURCE_EXHAUSTED; niedostępność DB/sieci: UNAVAILABLE; upływ RPC: DEADLINE_EXCEEDED/CANCELLED. Te statusy nigdy nie dowodzą braku COMMIT. Agent zachowuje frozen bytes i retry, jeżeli fence pozostaje aktywny. ACK wiąże epoch/parking/gen/run/index/hash; obcy/niezgodny ACK nie przesuwa lokalnego checkpointu. Usunięcie spool dopiero po trwałym zapisie checkpointu ACK; crash po ACK przed checkpoint oznacza bezpieczny duplicate.
+
+Przy dwóch writerach grant nie jest automatycznie wykradany: drugi dostaje odmowę; transfer/expiry pod tym samym lock zwiększa generation, zamyka run i wycofuje projekcję. Unique inbox nie zastępuje fence. Ingest i transfer współbieżne: poprzedni commit może liniowo poprzedzić transfer, ale **żaden** stary writer nie zatwierdzi zapisu po commit zmiany generacji. Dla przyszłego grupowego scope wielu parkingów potrzebna osobna atomowa authority i uporządkowane blokady; v1 profil jednostki jednego parkingu nie przyjmuje wieloparkingowego snapshotu.
+
+### Ograniczenia dowodowe journalu
+
+Bieżący v2 + zgodny kompletny rekord jawnej pary dowodzi odczytania atomowo widocznego snapshotu o tej tożsamości. Raw snapshot trzeba zachować od razu; obiekt `journal.snapshot` nie przechowuje oryginalnego formatowania jego pliku. Write-ahead N+1 przy currentN pozostaje niepotwierdzony. Po błędzie append/replace zaakceptowany writer jest fail-stop; nowy run nie potwierdza ostatniego replace starego run.
+
+Dla zaufanego niezmienionego writera późniejszy rekord **w tym samym run** pozwala warunkowo wnioskować o zakończeniu poprzedniego wywołania według programu (po błędzie nie mógłby kontynuować). Nie dowodzi jednak posiadania oryginalnych bajtów wcześniejszego pliku, czasu odczytu przez Agenta ani kompletności obserwacji w świecie. Ten protokół nie promuje takiej implikacji do transportowej certyfikacji oryginalnego snapshotu. Agent publikuje tylko uchwycone spójne pary; pominięte indeksy to history_gap, nawet gdy journal zawiera ich pełne obiekty.
+
+Nie wolno odbudować v1 identity, wysłać tail jako current, wybierać po timestamp/max index lub domniemywać kompletności po reconnect. Własny spool i backend inbox dowodzą wcześniejszych **dostarczonych/zaakceptowanych** bytes; utraconego spool nie odtwarza się przez ponowną serializację journal. Rotacja zamkniętych runów respektuje durable checkpoint i manifest archiwum. Missing/truncated/replaced journal lub luka w inode/offset → jawny gap i resync; current bez wymaganego rekordu nie przechodzi pełnej walidacji. Agent nie obcina/naprawia aktywnego journal i nie przejmuje flock writera. Błąd pełnej linii nie jest pomijany. Niekompletny tail jest oczekiwaniem ograniczonym timeoutem.
+
+### Retry, credits i limity
+
+Propozycje profilu do M2.1: snapshot4MiB, metadata64KiB, cała wiadomość6MiB, max4 in-flight oraz max16MiB sumy envelope per parking (oba warunki), osobny bounded control budget. Dla wiadomości >credit16MiB nie ma wyjątku. Journal lokalny: max16MiB kompletnej linii, odrzucenie/alarm zamiast truncation; deployment niepasujący do profilu nie jest aktywowany. Spool128MiB/parking, globalnie512MiB/agent i jawna quota run logs; quota nie blokuje withdrawal.
+
+Credit odnawia dopiero przetworzony receipt; maksymalnie jedna kolejna uchwycona spójna para pending poza zamrożonym spool. Coalescing usuwa wyłącznie jeszcze niewysłane, nieutrwalone kandydaty i zapisuje gap; nie zmienia publikacji będącej w retry. Odczyt journal i walidacja mają własne byte limits i pracują poza pętlą asyncio; aio objects pozostają w jednym thread. Backoff z jitter0.5..30s, brak transparentnego replay side-effecting stream przez bibliotekę. Wycofanie lokalne i deadline są niezależne od backoff. Heartbeat co3s/lease15s to osobna liveness; source freshness5s może wymusić wcześniejszy fence. Opóźniona wiadomość nie dostaje nowego source TTL.
+
+Timeout całego streamu jest operacyjny (np.30min z rozłożoną odnową), nie timeout pojedynczego ACK; brak postępu receipt5s powoduje zamknięcie strumienia, retry przy aktywnym fence. Równoległy task odbiera ACK, żeby write/read nie zablokowały się wzajemnie. Kolejki limitowane bajtami i liczbą, poza tym limity liczby parkingów/streamów na grant. Kompresja początkowo wyłączona, jawna odmowa nieoczekiwanego grpc-encoding przed kosztownym decode w produkcji; ewentualny profil gzip wymaga limitu **rozpakowanego** rozmiaru i pomiaru CPU. Nie ma automatycznej gwarancji pojemności dzięki HTTP/2.
 
 ## 4. Ważność, czas i zakaz odtwarzania starego free
 
@@ -125,7 +117,7 @@ publishable = source confirms state AND now < effective_valid_until
               AND active generation/run/map AND live source policy
 ```
 
-Lease odnawiany samym heartbeat **nie zmienia source_deadline**. Nieznana/za duża niepewność, nierealistycznie przyszły `published_at` lub cofnięcie zegara → unknown i alarm. Oprócz UTC procesy używają monotonicznego timera: raz przekroczonego deadline w danej projekcji nie cofa zmiana zegara. Po znaczącej korekcie czasu resetują stan i wymagają nowego run. Klient dostaje czas serwera i pozostałe TTL, używa monotonii; po uśpieniu karty/urządzenia pobiera nowy snapshot, nie odnawia licznika.
+Lease odnawiany samym heartbeat **nie zmienia source_deadline ani zapisanego effective_valid_until wiersza**. Odczyt może ten termin skrócić, ale nie przelicza go w górę po heartbeat/ACK/reconnect. Nowa publikacja nadal jest ograniczona oryginalnym deadline dowodu Engine; wcześniej wycofany run pozostaje fenced. Nieznana/za duża niepewność, nierealistycznie przyszły `published_at` lub cofnięcie zegara → unknown i alarm. Oprócz UTC procesy używają monotonicznego timera: raz przekroczonego deadline w danej projekcji nie cofa zmiana zegara. Po znaczącej korekcie czasu resetują stan i wymagają nowego run. Klient dostaje czas serwera i pozostałe TTL, używa monotonii; po uśpieniu karty/urządzenia pobiera nowy snapshot, nie odnawia licznika.
 
 Wygaśnięcie slotu w poprawnie działającym źródle obsługuje Engine. Dodatkowe **wygaśnięcie transportu** (snapshot >5 s), lease, konflikt tożsamości lub awaria agenta powoduje fencing run i withdrawal. Początkowo recovery wymaga nowego run/generation dla jednostki parkingu, zaczynającego od unknown. Jest to świadomy konserwatywny koszt: qualified snapshot nie zawiera dowodu sekwencji per slot, więc samo nadejście nowszego heartbeat starego run nie może dowodzić nowej obserwacji. Pozwala uniknąć dopisywania drugiego watermarku temporalnego w backendzie.
 
@@ -135,40 +127,9 @@ Zerwanie SSE pojedynczej przeglądarki nie restartuje silnika. Klient wygasza sw
 
 ## 5. Sterowanie i aktualizacja mapy
 
-Prywatny agent:
+Control stream z sekcji3 zastępuje dawny `/agent/v1/*`. Agent nie uruchamia FastAPI. Backend zapisuje desired deployment i command_id transakcyjnie; wznowienie streamu rekoncyliuje desired/observed po epoch i generation. Identyczny command_id/payload jest idempotentny, zmiana treści daje konflikt. Certyfikat nie nadaje uprawnień approve.
 
-| Endpoint | Znaczenie |
-| --- | --- |
-| `GET /agent/v1/status` | Proces, run, observed generation, piny i ograniczona diagnostyka |
-| `PUT /agent/v1/deployments/{parkingId}` | Reconcile desired generation, action running/stopped i piny artefaktów |
-| `POST /agent/v1/routes/internal` | Stateless query istniejącej biblioteki routing, z map/snapshot/closure pins |
-| `POST /internal/engine/v1/leases/{parkingId}/renew` | Agent odnawia wyłącznie przydzielony lease aktualnej generation; bez odświeżenia dowodów i bez ponownego nadania wygasłej generation |
-
-PUT jest idempotentny względem generation i `command_id`; inny payload tej samej komendy to konflikt. Stara generation odrzucana. POST nie jest shell API. Agent nie dostaje uprawnień approve, a wejście z `allow_demonstration=true` jest dostępne tylko w osobnym profilu demonstracyjnym.
-
-Przykład polecenia sterującego:
-
-```json
-{
-  "command_id": "command-701",
-  "deployment_generation": "7",
-  "desired_state": "running",
-  "manifest": {
-    "artifact_id": "manifest-parking-a-g7",
-    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-  },
-  "map": {"id": "map-a", "revision": 3},
-  "expected_previous_generation": "6"
-}
-```
-
-Artifact ID jest rozwiązywane przez zaufany endpoint, nie dowolny URL. Piny modelu, graph, konfiguracji i integrity znajdują się w niezmiennym manifeście Engine. Sekrety RTSP agent rozwiązuje lokalnie z secret_ref do prywatnego manifestu; nie zapisuje ich w publicznym artefakcie ani logach. Source pins i operator review muszą odpowiadać rzeczywistemu plikowi użytemu przez runner.
-
-Stany operacji: `pending → applying → active|failed`, ewentualnie `superseded` po nowej generation. Timeout odpowiedzi nie dowodzi, że stop/start się nie odbył: backend pyta status komendy, nie wysyła nowego start bez rozpoznania poprzedniego. Żądany stan przechowywany trwale; restart API ponawia reconcile tej samej komendy.
-
-Lease tworzy backend podczas aktywacji; agent nie przydziela go sobie. Renew wymaga agent_id, generation i bieżącego run_id (null tylko przed startem), zwraca wyłącznie termin lease. Backend pobiera observed run ze statusu uwierzytelnionego agenta i wiąże go z generation przed przyjęciem publikacji. Renew starego lub odwołanego run daje409. Uprawnienie certyfikatu agenta pozwala na ingest/renew; prywatne sterowanie i routing agenta przyjmuje osobną tożsamość backendu, nie certyfikat innego agenta.
-
-Mapa publiczna jest projekcją `parkvision_public_spatial_map`, z `source_schema_version=1`, map pin, source/representation hash, frames/areas/slots/features. Nie nazywamy jej oryginalnym SpatialMap v1, ponieważ usunięto prywatne cameras/projections i ograniczono parking scope. Dowolny feature ma jawne `parking_id` w projekcji; source artefakt ustala je przez area. Nagłówki ETag dotyczą reprezentacji i scope. Zmiana projekcji bez zmiany geometrii może mieć nową representation version/hash, ale zachowuje pin źródła.
+Aktywacja nowego config/map: najpierw withdrawal/fence, następnie dostarczenie zatwierdzonych pinów, stop jednostki parkingu, nowy run/session, nowa pełna publikacja unknown, dopiero nowe kwalifikowane obserwacje. Brak pliku/hash mismatch/start failure pozostawia unavailable i audyt operacji, nie rollback starego free. Obecny Engine nie wspiera hot reload ani zdalnego per-camera start/stop: zmiana manifestu restartuje jednostkę parkingu. SIGTERM, proponowane15s grace, potem koniec grupy procesu; unieważnienie backendu poprzedza oczekiwanie. Routing/config/zarządzanie secret_ref mają typed kontrakty do doprecyzowania przed M4/M5; nie są wykonywane w M2.0.
 
 ## 6. Publiczny snapshot dostępności
 
@@ -324,6 +285,8 @@ Błędy jako `application/problem+json`: `type`, `title`, `status`, stabilny `co
 Testy tych scenariuszy powstają podczas implementacji M0–M7. W niniejszym etapie sprawdzono projekt i przykłady, nie wykonano gotowego protokołu sieciowego.
 
 ## 12. Minimalna historia dla przyszłego Parking Analytics
+
+Aktualny projekt agregacji/retencji: [M2.0 w architekturze](ARCHITEKTURA.md#m20-historia-agregacja-i-retencja). Nie obowiązuje dawna propozycja90 dni szczegółów. Źródłowe fakty poniżej określają wymagane informacje, nie obowiązek przechowywania każdego renewal jako osobnego trwałego wiersza na zawsze.
 
 Historia biznesowa nie jest replay SSE ani surowym JSONL Engine. Od pierwszej implementacji ingest zachowuje kompaktowe fakty z niezmiennym `event_id`, rosnącym **history_sequence per parking niezależnym od restartów publicznego stream**, `event_version`, `recorded_at`, `effective_at` i czasem/domeną źródła. Kontekst przypina map/config/graph revision i hashe, run/generation/session, authority oraz kwalifikację i pochodzenie `live|replay|test|demonstration`. Sama nazwa qualified z testowego replay nie trafia do raportu biznesowego live.
 

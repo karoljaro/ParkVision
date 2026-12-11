@@ -70,3 +70,7 @@ Backup: `pg_dump -Fc` obejmuje katalog, oryginały i projekcje; osobno chronić 
 [Architektura](docs/architecture/ARCHITEKTURA.md), [kontrakty](docs/architecture/KONTRAKTY.md), [ADR015 i blokada przyszłego ingest](docs/architecture/adr/015-contract-hardening.md), [roadmapa](docs/architecture/ROADMAP.md), [pochodzenie](docs/architecture/PROVENANCE.md), [zasady pracy](AGENTS.md). Raport wykonania, logi i RESUME są poza repozytorium. Żadna część Package 1 nie zmienia źródeł Engine.
 
 Engine v0.3.3 przygotowuje source v2 z atomową tożsamością publikacji; [ADR017](docs/architecture/adr/017-publication-identity.md) opisuje kontrakt i granicę przyszłego Package 2. Package 1 pozostaje historycznie zaakceptowanym M0–M1; ingest i Agent nie są zaimplementowane.
+
+## M2.0 — architektura integracji i laboratorium gRPC
+
+[ADR018](docs/architecture/adr/018-grpc-integration.md) projektuje wychodzący gRPC/mTLS Agenta, dwukierunkowe publikacje i ACK po COMMIT, bez FastAPI/brokera. [Kontrakt Protobuf](contracts/engine-grpc/v1/integration.proto) jest niezależny od source v2 i publicznego REST/SSE. [PoC i odtworzenie testów](experiments/m20-grpc/README.md) obejmują Python3.15.2 i ASP.NET Core11 lokalnie oraz w Podmanie. To laboratorium kompatybilności, nie wdrożony Agent/ingest. [Plan M2.1–M3.2](docs/architecture/ROADMAP.md) wymaga osobnego zlecenia; projekt historii wycofuje90 dni szczegółów na rzecz krótkiej historii i weryfikowanych trwałych podsumowań. Nowe decyzje M2.0 oczekują niezależnego review.

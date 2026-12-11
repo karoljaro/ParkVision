@@ -12,6 +12,8 @@ Propozycja minimalna dla osobno autoryzowanej wersji Engine: w tym samym obiekci
 
 ## Idempotencja całego envelope
 
+Aktualizacja M2.0: [ADR018](018-grpc-integration.md) zastępuje JSON/Base64 przez zamrożone Protobuf envelope_wire i hash dokładnych bajtów. Wymóg fingerprintu całego envelope i identycznego retry pozostaje; historyczne szczegóły formatowania JSON/Base64 poniżej nie opisują nowego transportu.
+
 Backend liczy SHA256 **dokładnych bajtów całego żądania envelope**, nie tylko snapshot_sha256. Po pełnej walidacji zapisuje fingerprint pod kluczem `(installation_epoch,agent_id,parking_id,deployment_generation,run_id,event_index)`. Retry wysyła identyczne bajty, w tym forwarded_at. Jakakolwiek zmiana metadanych (source_event, history_gap, clock_uncertainty_ms, event_type, pinów, dat lub Base64), także nowe formatowanie, daje 409 publication_conflict. Snapshot hash pozostaje osobną kontrolą integralności. Duplicate nie odnawia lease, receipt ani deadline i nie dopisuje historii. Brakująca/nieznana właściwość, duplicate key, niekanoniczna decimal-string i Base64 są błędem przed transakcją.
 
 ## Fencing i restore
@@ -40,9 +42,11 @@ Każda transmisja ma `server_time`, oryginalne `valid_until` oraz `remaining_ttl
 
 ## Koszt historii odnowień
 
+Aktualizacja M2.0: retencja90 dni szczegółów jest wycofana. Poniższe90-dniowe liczby pozostają wyłącznie historyczną analizą kosztu. Aktualne warianty, pomiary i rekomendacja są w [architekturze M2.0](../ARCHITEKTURA.md#m20-historia-agregacja-i-retencja).
+
 Historia M2 musi zachować każdy przyjęty fakt o ważności; batch zmniejsza overhead wierszy, nie liczbę informacji. Przy 100 publikacjach/s: 8 640 000 batchy/dzień i 777 600 000/90 dni. Przy 10 000 slotów/s odnawianych raz/s: 864 000 000 slot-renewals/dzień. Przy 32 B/slot +256 B/batch to około 29,9 GB/dzień /2,69 TB/90 dni **sam payload**, bez indeksów, tuple overhead, WAL, kopii, replik i vacuum. Przy 50 000 slotów/s same wpisy slotów to około 138,24 GB/dzień; z 500 batchami/s po 256 B około 149,30 GB/dzień, czyli 13,44 TB/90 dni przed indeksami/WAL/backupem. Przykład 100 publikacji/s to górna granica testowa, nie zmierzony ruch; heartbeat obejmujący pełny parking może zwielokrotnić liczbę powtórzeń, więc nie zakładać jednego odnowienia na slot/s bez pomiaru.
 
-M2: zapisywać wyłącznie faktycznie zmienione deadline/state, batchować wspólny deadline po authority/session i pinach, partycjonować po czasie, mierzyć pg_total_relation_size, WAL i restore. Zachować jawne gaps; żadnej stratnej kompakcji, dopóki nie udowodniono równoważności przedziałów kwalifikacji. Retencja 90 dni jest propozycją wymagającą budżetu; przy osiągnięciu quota alarm i jawna utrata historii według polityki, bez blokowania safety withdrawal. Nie obiecujemy 90 dni na małym dysku. Worker/agregaty/Analytics pozostają poza Package 1.
+M2: zapisywać wyłącznie faktycznie zmienione deadline/state, batchować wspólny deadline po authority/session i pinach, partycjonować po czasie, mierzyć pg_total_relation_size, WAL i restore. Zachować jawne gaps; żadnej stratnej kompakcji, dopóki nie udowodniono równoważności przedziałów kwalifikacji. Historyczna propozycja retencji90 dni została wycofana w M2.0; przy osiągnięciu quota alarm i jawna utrata historii według polityki, bez blokowania safety withdrawal. Nie obiecujemy 90 dni na małym dysku. Worker/agregaty/Analytics pozostają poza Package 1.
 
 ## Gwarancje
 

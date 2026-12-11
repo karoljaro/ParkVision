@@ -1,5 +1,7 @@
 # ParkVision v0.4 — System Architecture & Technology Selection
 
+> M2.0, 10 grudnia 2026: [ADR018](adr/018-grpc-integration.md) i sekcje M2.0 poniżej zastępują wcześniejszy wybór HTTP, potrzebę FastAPI i retencję90 dni. Wdrożone: M0/M1 i niezależny Engine0.3.3. Zweryfikowane eksperymentalnie: Python3.15 ↔ ASP.NET Core11 gRPC/mTLS. Projekt usług i historii oczekuje niezależnego review; M2.1–M3.2 nie są zaimplementowane.
+
 > Aktualizacja Engine v0.3.3: [ADR017](adr/017-publication-identity.md) wdraża tożsamość publikacji source v2 przed Package 2; dalsze analizy baseline v0.3.2 poniżej są historyczne.
 
 > Aktualizacja Package 1: [ADR 015](adr/015-contract-hardening.md) ma pierwszeństwo w sprawach cursorów, URL, fencing, rozmiarów, idempotencji i powiązania publikacji. Poniższe analizy technologiczne i historyczne dowody zachowano jako podstawę decyzji. Implementowane M0/M1 opisuje [roadmapa](ROADMAP.md).
@@ -92,8 +94,8 @@ flowchart LR
   W -->|"HTTPS REST i SSE"| B["ASP.NET Core modularny monolit"]
   B --> DB[("PostgreSQL i PostGIS")]
   B --> A["Magazyn niezmiennych artefaktów"]
-  B -->|"HTTP sterowanie i routing"| G["Agent Python w sieci prywatnej"]
-  G -->|"HTTPS pełne publikacje i diagnostyka"| B
+  G["Agent Python: klient, bez FastAPI"] -->|"inicjuje gRPC mTLS: publication i osobny control stream"| B
+  B -->|"ACK po COMMIT / polecenia w otwartym streamie"| G
   G -->|"manifest, sygnały, atomowe pliki"| E["Engine w oddzielnym procesie CPU lub GPU"]
   C["Kamery RTSP lub nagrania"] --> E
   G -->|"wywołuje istniejącą bibliotekę"| R["parkvision.spatial.routing"]
@@ -101,7 +103,7 @@ flowchart LR
   W --> T["Dostawca kafelków lub własne kafelki"]
 ```
 
-Strzałki pokazują przepływ wywołań lub danych, nie zaufanie. Publiczny internet kończy się na reverse proxy; API agenta i silnik pozostają w sieci prywatnej. Kamery wysyłają obraz wyłącznie do silnika. Backend nie ładuje modeli, nie uruchamia inferencji i nie otrzymuje każdej klatki.
+Strzałki pokazują przepływ wywołań lub danych, nie zaufanie. Publiczny internet kończy się na reverse proxy; prywatny listener gRPC backendu weryfikuje klienta bezpośrednio w Kestrel. Agent i Engine nie wystawiają przychodzącego API integracji. Kamery wysyłają obraz wyłącznie do silnika. Backend nie ładuje modeli, nie uruchamia inferencji i nie otrzymuje każdej klatki.
 
 Moduły monolitu: **Catalog**, **SpatialConfiguration**, **EngineIntegration**, **Availability**, **Routing**, **IdentityAccess**, **Operations**; zarezerwowane miejsce dla przyszłego **ParkingAnalytics**. Mają własne serwisy aplikacyjne i kontrolę zapisu tabel. Jeden deployment API i jedna baza; bez osobnej usługi dla każdego modułu, uniwersalnego event busa, event sourcingu lub frameworka CQRS. Wystarczą jawne wywołania interfejsów i transakcje EF Core. Moduł Availability jest projekcją wyników, nie nową implementacją AvailabilityRegistry. Analytics będzie konsumentem historii i nie znajdzie się na ścieżce kwalifikacji lub publikacji.
 
@@ -133,7 +135,7 @@ Ocena poniżej jest jakościową oceną dopasowania, nie rankingiem syntetycznej
 | Kontenery i utrzymanie | CPU obraz niezależny od CUDA, szeroki tooling | Prosty obraz i wdrożenie | Dłuższy build i wyższy koszt zmian zespołowych | Najprostsze współdzielenie języka z Engine; izolować zależności |
 | Angular | Każdy wariant równie dobrze obsłuży HTTP/OpenAPI/SSE | Tak samo | Tak samo | Tak samo |
 
-**Wybór ASP.NET Core** wynika z przewagi w typowanej aplikacji konfiguracyjnej z autoryzacją, transakcjami i długotrwałym utrzymaniem. Nie wymaga przepisywania CV. Go jest drugim wyborem przy małym zespole znającym Go i bardzo ciasnym budżecie CPU/RAM API; obecnie koszt składania auth/GIS i kontraktów nie przynosi wykazanej korzyści. Rust warto zachować dla zmierzonego wąskiego gardła, a nie formularzy i orkiestracji. FastAPI jest wiarygodnym wariantem oszczędzającym drugi język, ale w pełnym backendzie nie daje równie spójnego zestawu typowania, kont i persistence; pozostaje dobrym wyborem dla małego agenta Python.
+**Wybór ASP.NET Core** wynika z przewagi w typowanej aplikacji konfiguracyjnej z autoryzacją, transakcjami i długotrwałym utrzymaniem. Nie wymaga przepisywania CV. Go jest drugim wyborem przy małym zespole znającym Go i bardzo ciasnym budżecie CPU/RAM API; obecnie koszt składania auth/GIS i kontraktów nie przynosi wykazanej korzyści. Rust warto zachować dla zmierzonego wąskiego gardła, a nie formularzy i orkiestracji. FastAPI jest wiarygodnym wariantem oszczędzającym drugi język, ale w pełnym backendzie nie daje równie spójnego zestawu typowania, kont i persistence; w aktualnym Agencie nie jest potrzebny, ponieważ Agent jest wyłącznie klientem gRPC (ADR018).
 
 Oficjalne punkty odniesienia: [ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses?view=aspnetcore-11.0), [Npgsql GIS](https://www.npgsql.org/efcore/mapping/nts.html), [chi](https://github.com/go-chi/chi), [Axum](https://github.com/tokio-rs/axum), [FastAPI](https://fastapi.tiangolo.com/), [OpenTelemetry .NET](https://opentelemetry.io/docs/languages/dotnet/). Ocena kosztu wdrożenia i utrzymania jest wnioskiem architektonicznym dla tego zakresu.
 
@@ -151,7 +153,7 @@ Oficjalne punkty odniesienia: [ASP.NET Core](https://learn.microsoft.com/en-us/a
 | MapLibre / OpenLayers | Oficjalny release MapLibre 6.20.0; OpenLayers 10.11.0 | **MapLibre6.20.0**. Registry npm pokazał również 6.21.0, ale nie potwierdził go oficjalny release; nie uznajemy rozbieżności za ustalony nowy pin. [Release](https://github.com/maplibre/maplibre-gl-js/releases/tag/v6.20.0), [OL](https://openlayers.org/) |
 | Routing drogowy | OSRM26.11.0, Valhalla3.9.3, GraphHopper11.1 | **OSRM26.11.0**, regionalny profil samochodowy. [OSRM](https://github.com/Project-OSRM/osrm-backend/releases/tag/v26.11.0), [Valhalla](https://github.com/valhalla/valhalla/releases/tag/3.9.3), [GH](https://github.com/graphhopper/graphhopper/releases/tag/11.1) |
 | Pozostałe języki | Go1.27.4, Rust1.100.1, Python3.15.2 | Python3.15.2 dla zaakceptowanego Engine; bez migracji jego zależności. [Go](https://go.dev/dl/), [Rust](https://blog.rust-lang.org/), [Python](https://www.python.org/downloads/) |
-| Agent HTTP | FastAPI0.165.1; metadata obejmuje Python3.15 | **FastAPI0.165.1**, osobne środowisko od procesu GPU; lock ASGI/Pydantic/serwera w M0. [Release](https://github.com/fastapi/fastapi/releases/tag/0.165.1), [metadata](https://github.com/fastapi/fastapi/blob/0.165.1/pyproject.toml) |
+| Agent gRPC | M2.0: grpcio/grpcio-tools1.86.0 + Protobuf7.37.0, Python3.15.2 | Stabilne piny i rzeczywisty PoC: [ADR018](adr/018-grpc-integration.md); bez FastAPI |
 
 To weryfikacja dokumentacyjna, nie wykonany restore, build lub test kompatybilności całego stosu. W M0 należy zapisać dokładne SDK, patche narzędzi, zależności przechodnie, obrazy i digesty, wykonać restore/build i sprawdzić migrację oraz zapytanie GIS. Nie używać ruchomego `latest`. Bieżące poprawki bezpieczeństwa z tej samej wspieranej linii mają pierwszeństwo przed historycznym pinem po przejściu regresji.
 
@@ -185,12 +187,12 @@ Przy dystrybucji zachować wymagane notices i obowiązki poszczególnych licencj
 | --- | --- | --- |
 | Atomowy snapshot + JSONL | Istniejący lokalny kontrakt, łatwy replay, zero zmian Engine | **Engine → agent** |
 | Unix socket / lokalne IPC | Niskie opóźnienie na jednym hoście | Możliwe później; obecnie brak takiego API Engine i brak wykazanego zysku |
-| HTTP/JSON | Jawne błędy, timeouts, wersjonowanie, debug i oddzielny host GPU | **Agent ↔ backend** |
-| gRPC | Typowane strumienie i duże natężenie z wielu hostów | Zachować granicę umożliwiającą zmianę transportu; obecnie dodatkowy toolchain |
+| HTTP/JSON | Publiczne REST i SSE | Historyczny projekt ingestu zastąpiony ADR018 |
+| gRPC/Protobuf | Typowane bidirectional streams, ACK/control na połączeniach inicjowanych przez Agenta | **Agent ↔ backend; ADR018 i PoC M2.0** |
 | Broker zdarzeń | Wielu konsumentów i niezależne długie backlogi | Nie na początek |
 | Wspólny katalog sieciowy dla API | Pozorna prostota | Nie: blokady, atomowość, opóźnienia i sekrety wiążą hosty |
 
-Agent ma dwa interfejsy prywatne: sterowanie `/agent/v1/...` i odczyt/routing; wysyła wyniki do `/internal/engine/v1/publications`. Transport wyników przekazuje pełną autorytatywną projekcję runtime, co upraszcza odzyskanie pominiętych publikacji. Publiczne SSE może być przyrostowe. Surowe obserwacje pozostają w dzienniku przy silniku, poza główną bazą. Manifest początkowej jednostki wybiera mapę jednego parkingu. Import wieloparkingowego SpatialMap jest obsługiwany w katalogu, ale do niezależnego nadzoru trzeba zatwierdzić odrębne artefakty jednostek. Wspólny runtime demonstracyjny wielu parkingów wymaga jawnego zakresu grupy; nie rozdziela się jego pełnego snapshotu po cichu na różne autorytety.
+Agent otwiera dwa rodzaje strumieni gRPC: publikacje per parking i niezależny control per agent, zgodnie z [kontraktami](KONTRAKTY.md#3-grpc-integrationv1--envelope-strumienie-i-trwały-ack). Bez równoległego serwera HTTP. Transport wyników przekazuje pełną autorytatywną projekcję runtime, co upraszcza odzyskanie pominiętych publikacji. Publiczne SSE może być przyrostowe. Surowe obserwacje pozostają w dzienniku przy silniku, poza główną bazą. Manifest początkowej jednostki wybiera mapę jednego parkingu. Import wieloparkingowego SpatialMap jest obsługiwany w katalogu, ale do niezależnego nadzoru trzeba zatwierdzić odrębne artefakty jednostek. Wspólny runtime demonstracyjny wielu parkingów wymaga jawnego zakresu grupy; nie rozdziela się jego pełnego snapshotu po cichu na różne autorytety.
 
 **Bieżący Engine nie ma HTTP/gRPC, hot reload ani per-camera zdalnego start/stop.** Agent jest nowym adapterem do wykonania, a nie odkrytym istniejącym komponentem. `parkvision-multi-camera --manifest … --output-dir …` dostaje nowy katalog uruchomienia. Manifest i artefakty są niezmienne i przypięte SHA256. SIGTERM/SIGINT inicjuje `runtime.stop()`. Supervisor czeka proponowane 15 s, potem kończy grupę procesu; przed oczekiwaniem backend wycofuje publikację danego uruchomienia. Native decode/inference może kończyć się dłużej, więc zamknięcie HTTP nie czeka na dowolnie długą pracę.
 
@@ -288,8 +290,7 @@ Geometrie lokalne mają canonical JSON SpatialMap; na początku nie potrzebują 
 
 ### Retencja i restart
 
-Proponowana polityka startowa: konfiguracje, rewizje i decyzje zatwierdzenia przez życie parkingu oraz 12 miesięcy po wycofaniu; kompaktowa historia stanów i ważności **90 dni**; replay SSE 15 min i limit liczby/bajtów na parking; przyszłe agregaty analityczne 5-minutowe **13 miesięcy**; logi operacyjne 14 dni; metryki infrastruktury szczegółowe 14 dni i agregaty 90 dni. Retencję historii zwiększono względem minimalnej potrzeby realtime, aby umożliwić późniejszy Analytics. To ustawienia produktu do zatwierdzenia przed wdrożeniem, nie narzucone okresy prawne. Agregaty nie powstają, dopóki moduł nie zostanie wdrożony; starszych niż retencja faktów nie da się potem odtworzyć z niczego. Cleanup historii nie wyprzedza checkpointu aktywnego konsumenta bez jawnego oznaczenia utraty danych; po osiągnięciu limitu zasobów pierwszeństwo ma runtime, a Analytics raportuje lukę.
-
+Polityka90 dni szczegółów jest wycofana. Krótkoterminowe szczegóły, cykliczne przetwarzanie i trwałe podsumowania opisuje [projekt M2.0](#m20-historia-agregacja-i-retencja). Konkretne okresy/quota pozostają do walidacji M2.3. Konfiguracje i decyzje approval są przechowywane niezależnie od szczegółów runtime; replay SSE15min jest osobnym, limitowanym magazynem. Cleanup szczegółów wymaga potwierdzonego przetworzenia i możliwości odbudowy agregatów przed usunięciem.
 JSONL silnika obejmuje surowe dokumenty i może być duży. Na hoście agenta: budżet 24 h lub 2 GiB na parking, co nastąpi wcześniej, alarm przy 80%; nie obcinać aktywnego pliku pisanego przez Engine. v0.3.2 nie ma rotacji: planowo co najwyżej dobowe nowe uruchomienie z krótkim unknown, archiwizacja/usuwanie wyłącznie zamkniętych runów. Późniejszy mechanizm rotacji musi mieć osobny kontrakt i testy. Brak miejsca → wycofanie, alarm, zatrzymanie jednostki zamiast nieograniczonego retry. Obrazy referencyjne tylko dla uzasadnionej konfiguracji; nagrywanie wideo domyślnie wyłączone.
 
 API po restarcie nie wystawia historycznego free z DB. Tworzy nowy epoch strumienia, zeruje efektywną dostępność i żąda świeżej pełnej publikacji z aktywnego lease. Agent po restarcie nie odświeża starego snapshotu czasem odczytu. Run może zostać wznowiony tylko po potwierdzeniu żywego procesu i nowej publikacji; najprostszy domyślny recovery to nowy run z unknown. Przy utracie DB API przestaje publikować pozytywny stan, klient wygasza go lokalnie. Odtworzenie backupu odwołuje dawne lease/generation, żeby stary host nie odzyskał autorytetu.
@@ -300,7 +301,7 @@ Moduł będzie początkowo prywatny dla administratora oraz właściciela/operat
 
 **Wybór: trwałe, kompaktowe zdarzenia w tej samej transakcji co projekcja dostępności oraz asynchroniczny worker okresowo aktualizujący agregaty.** Historia obejmuje zmianę stanu, odnowienie terminu, wygaśnięcie, awarię/recovery źródła, lukę, zmianę sesji/konfiguracji/mapy i okres obowiązywania rejestru miejsc. Zapis faktu ma stały mały koszt; transakcja ingest nie wykonuje obliczeń statystycznych. Nie utrwalamy każdej klatki ani raw inference. Same zmiany koloru nie wystarczą: bez historii odnowień ważności nie można ustalić czasu wiarygodnej obserwacji w okresie bez zmian zajętości. Odnowienia można zapisywać jako jeden batch dla zmienionych wierszy.
 
-Przy uruchomieniu modułu worker .NET `BackgroundService` będzie działał jako **oddzielny proces roboczy tej samej aplikacji/modułów**, z osobną pulą DB, niską współbieżnością, limitami CPU/RAM, timeoutami i checkpointem per parking. Przykładowy rytm to co minutę, z oknami 5 min i ponownym przeliczeniem dotkniętych okien. Awaria lub backlog workera obniża aktualność statystyk; nie zatrzymuje API, SSE ani Engine. Odczyty dużych raportów korzystają z agregatów i ograniczonych zapytań; read replica/oddzielny magazyn dopiero po pomiarach. Checkpoint i zapis agregatu w jednej transakcji, retry idempotentny po event ID i wersji algorytmu; wywołania po zewnętrznym brokerze nie są wymagane. [Hosted/Worker Services .NET](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-11.0).
+Proponowany reducer .NET `BackgroundService` działa początkowo w modularnym monolicie, z osobną ograniczoną pulą DB, małymi porcjami, timeoutami i checkpointem per parking. Oddzielenie procesu dopiero po wykazaniu wpływu na realtime. Warianty okresów i podsumowań porównano w sekcji M2.0; nie przyjęto z góry okien5min. Awaria lub backlog workera obniża aktualność statystyk; nie zatrzymuje API, SSE ani Engine. Odczyty dużych raportów korzystają z agregatów i ograniczonych zapytań; read replica/oddzielny magazyn dopiero po pomiarach. Checkpoint i zapis agregatu w jednej transakcji, retry idempotentny po event ID i wersji algorytmu; wywołania po zewnętrznym brokerze nie są wymagane. [Hosted/Worker Services .NET](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-11.0).
 
 Triggery nie będą liczyć obłożenia ani rotacji: wykonują pracę w transakcji modyfikującej dane, a sam upływ TTL nie generuje SQL UPDATE. Nie widzą też wszystkich kontekstów źródła równie jawnie jak zdarzenia aplikacji. Mogą później wymuszać prostą integralność/audyt, ale nie są drugim właścicielem historii. Materialized views są możliwe do prostych raportów, lecz okresowy refresh nie zastępuje inkrementalnego checkpointu i wymaga kontroli obciążenia. [Triggery PostgreSQL](https://www.postgresql.org/docs/18/sql-createtrigger.html), [materialized views](https://www.postgresql.org/docs/18/rules-materializedviews.html). Scheduler in-memory bez trwałego offsetu grozi utratą postępu; broker lub TimescaleDB nie są potrzebne do przygotowania tej granicy.
 
@@ -369,7 +370,7 @@ Koszt self-host to VM/dysk/backup/transfer i czas importu; hosted to abonament p
 
 ### Plan przejazdu wewnątrz parkingu
 
-Algorytm pozostaje w `parkvision.spatial.routing`, na początku bez wydzielania nowej biblioteki. Agent w **osobnym środowisku bez modeli ML** instaluje base wheel i wystawia `/agent/v1/routes/internal`. Wywołuje istniejące `route_to_available()`/`shortest_route()` na przypiętej mapie, grafie i dostarczonym świeżym snapshotcie. Wczytanie mapy nie może ładować Torch ani modeli. Backend wybiera parking/wjazd i politykę dostępu, a agent wykonuje obliczenie. Awaria tej fasady nie blokuje katalogu ani dojazdu drogowego.
+Algorytm pozostaje w `parkvision.spatial.routing`, na początku bez wydzielania nowej biblioteki. Agent w **osobnym środowisku bez modeli ML** instaluje base wheel i obsługuje przyszłe zlecenia routing przez inicjowany przez siebie strumień AgentControl (ADR018). Wywołuje istniejące `route_to_available()`/`shortest_route()` na przypiętej mapie, grafie i dostarczonym świeżym snapshotcie. Wczytanie mapy nie może ładować Torch ani modeli. Backend wybiera parking/wjazd i politykę dostępu, a agent wykonuje obliczenie. Awaria tej fasady nie blokuje katalogu ani dojazdu drogowego.
 
 Obecna publikacja runtime ma opcjonalną trasę od jednego `route_start`; nie wystarcza do dowolnych jednoczesnych kierowców. Nowa fasada wykonuje zapytania per request, nie dodaje stanu wszystkich kierowców do runtime. Wyodrębnienie `parkvision-routing` można rozważyć, jeśli baza Engine staje się kłopotliwą zależnością; na razie nie ma uzasadnienia kopiowania kodu do C# lub TypeScript.
 
@@ -417,7 +418,7 @@ Logowanie operatorów przez ASP.NET Core Identity i cookie sesyjne `Secure`, `Ht
 
 Autoryzacja łączy permission i parking scope. Wszystkie FK kamer/miejsc/projekcji zawierają parking. RLS jako druga bariera przed wielodostępnym wdrożeniem: rola aplikacji bez BYPASSRLS i bez ownership tabel, `SET LOCAL` zakresu w transakcji, testy puli połączeń i braku przecieku. Sam globalny filtr ORM nie wystarcza. Publiczny odczyt ma osobną politykę `is_public`; identyfikator obcego parkingu nie nadaje dostępu. Przy wspólnej mapie wielu parkingów publiczna projekcja i cache są związane z zakresem odbiorcy.
 
-TLS na zewnątrz; prywatne API agenta i ingest mTLS z certyfikatem powiązanym z parkingami. Reverse proxy weryfikuje klienta, usuwa podrobione nagłówki identity, a backend akceptuje je tylko od zaufanego proxy. Krótkie timeouty, limity rozmiaru i częstotliwości, ścisły parser JSON, kontrola schema i hash. Agent nie przyjmuje dowolnych komend shell ani dowolnej ścieżki; tylko zamknięte działania i piny artefaktów. Źródła RTSP i adresy routingu są allowlistowane: konfiguracja nie staje się SSRF do metadata/cloud/localhost. Kontener agenta bez Docker socket i bez uprawnień do całego hosta.
+TLS na zewnątrz; prywatny gRPC mTLS jest zakończony bezpośrednio w Kestrel, bez przyjmowania tożsamości klienta z nagłówków. Certyfikat jest mapowany na agent enrollment, a parking/camera scope jest odrębnym grantem w backendzie (ADR018). Krótkie timeouty, limity rozmiaru i częstotliwości, ścisły parser JSON, kontrola schema i hash. Agent nie przyjmuje dowolnych komend shell ani dowolnej ścieżki; tylko zamknięte działania i piny artefaktów. Źródła RTSP i adresy routingu są allowlistowane: konfiguracja nie staje się SSRF do metadata/cloud/localhost. Kontener agenta bez Docker socket i bez uprawnień do całego hosta.
 
 Publicznie nigdy nie wysyłać source URL, haseł, ścieżek, ROI referencyjnych, surowych błędów dekodera ani obrazu kamery. Prywatny podgląd referencji ma osobne uprawnienie, audyt i brak cache; nie wchodzi do SSE ani zwykłej mapy. Stanowiska i trasy można udostępnić bez identyfikowania kierowcy. Pozycja z żądania trasy jest przetwarzana doraźnie, nie trafia do logów query/body ani trwałej historii. Logi maskują źródła i sekrety. Wyłączenie publikacji parkingu od razu zamyka jego publiczne subskrypcje, a dynamiczny odczyt nie jest cache’owany publicznie.
 
@@ -506,7 +507,7 @@ Status ADR: **ADR 002 — wybór stosu .NET11/ASP.NET11/C#15/EF11/Npgsql11 zaakc
 | 001 | Modularny monolit API + osobny Engine: transakcje i niezależny GPU lifecycle | Więcej usług dopiero po wykazanym problemie skalowania lub podziale zespołów |
 | 002 | **Zaakceptowane: .NET11 STS / ASP.NET Core11 / C#15 / EF Core11 / Npgsql11**. Stabilny stos dla nowego backendu, bez migracji istniejącej aplikacji; typowana konfiguracja, auth i persistence. Zastępuje wcześniejszy wybór .NET10 LTS | Wsparcie11 do14.11.2028 — taka sama data końca jak10 LTS; akceptujemy świeży major ze zgodnymi stabilnymi pakietami. Obowiązkowy M0 i późniejsze aktualizacje w stabilnej linii11; bez zmiany pozostałej architektury i Package 1 |
 | 003 | PostgreSQL18/PostGIS3.7 zastępuje plan SQLite | Jeden proces DB więcej; uzasadnienie: geograficzne zapytania, concurrency i RLS |
-| 004 | Snapshot/JSONL lokalnie, HTTP do backendu, osobna control plane | Adapter do wykonania; gRPC/broker dopiero po pomiarach |
+| 004 / 018 | Snapshot/JSONL lokalnie; gRPC publication/control, bez FastAPI | ADR018 zastępuje HTTP; PoC nie jest produkcyjnym Agentem |
 | 005 | Engine właścicielem kwalifikacji, backend projekcją z expiry | System może pokazać mniej free, nigdy sam podnieść trust mode |
 | 006 | Niemutowalne map/config/graph i desired/observed generation | Aktywacja może czasowo wycofać parking; hot reload dopiero z dowodem bezpieczeństwa |
 | 007 | REST+SSE z trwałym krótkim replay i reset | WS gdy pojawi się uzasadniona częsta komunikacja dwukierunkowa |
@@ -530,7 +531,7 @@ apps/
              ParkingAnalytics}/ # ostatni moduł rezerwowany na przyszłość
     Infrastructure/
     tests/
-  engine-agent/           # Python base wheel, HTTP, nadzór i routing facade
+  engine-agent/           # przyszły Python base wheel, klient gRPC, nadzór i routing facade
   workers/                # przyszły host Analytics z tych samych modułów
   web/                    # Angular feature routes i renderer adapters
 contracts/
@@ -569,3 +570,174 @@ Dostawa obejmuje ten projekt, kontrakty z payloadami/scenariuszami, projekt Open
 Repozytorium, zaakceptowany silnik i historyczne materiały pozostawiono bez zmian. Nie wykonano checkoutu gałęzi, stagingu, commitów, push, merge ani PR. Nie nadano zatwierdzeń geometrii, modeli lub parkingów.
 
 **PARKVISION V0.4 SYSTEM ARCHITECTURE & TECHNOLOGY SELECTION READY FOR REVIEW**
+
+
+## M2.0 — sesje, bezpieczeństwo i odporność
+
+Docelowy przepływ (wdrożone pozostają wyłącznie M0/M1 i Engine; poniższy ingest to projekt):
+
+```mermaid
+sequenceDiagram
+  participant E as Engine: niezmieniony writer
+  participant A as Agent M2.1
+  participant B as Backend M2.2
+  participant D as PostgreSQL
+  E->>E: tmp fsync → journal fsync → replace → dir fsync
+  A->>E: current bytes + jawna para → zgodny journal
+  A->>A: pełna walidacja → frozen envelope/spool fsync
+  A->>B: Connect OpenSession (mTLS, scope)
+  B->>D: authority lock / grant sesji
+  B-->>A: SessionGrant / credit
+  A->>B: FrozenPublication
+  B->>B: wire/hash/source/pins/scope/time validation
+  B->>D: lock authority; recheck fence; inbox + projection + history + outbox
+  D-->>B: COMMIT
+  B-->>A: Receipt ACCEPTED/hash/commit_sequence
+  A->>A: trwały checkpoint → cleanup spool
+```
+
+Control stream jest niezależny; Agent inicjuje go nawet bez danych publikacji. Publiczne REST/SSE otrzymują wyłącznie projekcję Availability i outbox, nie source JSON/Protobuf. Podział odpowiedzialności: Engine kwalifikuje; Agent wiąże artefakty/nadzoruje i dostarcza; EngineIntegration waliduje authority i wykonuje transakcję; Availability ogranicza deadline i projektuje; Operations obserwuje; przyszłe Analytics redukuje historię asynchronicznie. Katalog/mapy i routing drogowy pozostają dostępne bez modeli/GPU. Poziomy/sektory/członkostwo pochodzą z przypiętych rewizji, nawigacja nie używa domniemanego GPS wewnątrz budynku.
+
+### Stany jednostki i dostawy
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unknown
+  Unknown --> Starting: autoryzowany grant / nowe run i session
+  Starting --> Active: nowe dowody + poprawne piny i zegar
+  Active --> Suspect: zerwanie sieci / brak postępu ACK
+  Suspect --> Active: reconnect przed expiry; dowód nadal ważny
+  Active --> Fenced: source TTL / lease expiry / stop / zmiana konfiguracji
+  Suspect --> Fenced: deadline dowodu / lease / restart Agenta
+  Starting --> Fenced: błędne pliki / start failure
+  Fenced --> Unknown: withdrawal + nowa generacja i run
+```
+
+Każdy wiersz ma własny exclusive deadline; Active nie jest globalną kwalifikacją wszystkich slotów. Nawet przed Fenced żaden wygasły wiersz nie może być free. Po fence ta sama generacja/run nie odżywa od heartbeat. Backend/Agent restart wymaga nowego run zgodnie z ADR015, a nie odtworzenia registry z pliku.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Candidate
+  Candidate --> Spooling: spójny current + record
+  Candidate --> Gap: pominięty index / utrata journal
+  Spooling --> Pending: fsync immutable envelope
+  Pending --> InFlight: credit
+  InFlight --> Pending: timeout / rozłączenie / niepewny COMMIT
+  InFlight --> Checkpointing: ACCEPTED lub DUPLICATE o zgodnym hash
+  Checkpointing --> Done: fsync checkpoint
+  Checkpointing --> Pending: crash przed checkpoint
+  InFlight --> Quarantine: conflict / rejected
+  Pending --> Fenced: epoch lub generation nieaktywna
+  Gap --> Candidate: nowa pełna spójna para + jawna luka
+```
+
+### Macierz awarii i punkt liniaryzacji
+
+| Zdarzenie | Wymagana reakcja / trwały ślad |
+| --- | --- |
+| Restart Engine | Nowy run/sesje, index0, unknown; stary tail journal nie jest commit proof |
+| Restart Agenta | Odczyt immutable spool/checkpoint; stare zaakceptowane bytes diagnostycznie rozliczone, bez nowego TTL; fence starej jednostki i nowy run przed live |
+| Restart backendu | Zanim listener/readiness dostępności: pod advisory lock nowy backend_instance_id, fence aktywnych jednostek i nowy stream epoch; persisted free nieważne; nowy run. Katalog ma osobną readiness |
+| Sieć przerwana | Ograniczony backlog/credit, retry dokładnych bytes; lokalny timeout nie dowodzi rollback. Source freshness5s może zakończyć run wcześniej niż lease15s |
+| Lease wygasł | Nieodnawialny po deadline, nowa generacja/run. Heartbeat jedynie odnawia aktywny lease w transakcji, nie source deadline |
+| Dwóch agentów | Bez automatycznej preempcji; grant/transfer i każdy ingest pod tym samym lock authority |
+| Przed COMMIT | Rollback całego inbox/projection/history/outbox, retry identycznej publikacji |
+| Po COMMIT przed ACK | Retry → duplicate, oryginalny receipt sequence, żadnego nowego faktu/TTL |
+| Starszy index / duplicate | STALE albo DUPLICATE/CONFLICT zgodnie z inbox, bez nowego checkpointu i ważności |
+| Gap source | Pełny snapshot może przywrócić bieżącą spójność tylko przy ważnym fence/dowodzie; historia zachowuje lukę i nie rekonstruuje pominiętych przejść |
+| Restore całej lub części DB | Ingress zamknięty; nowy installation_epoch poza backupem DB; zgranie wszystkich API i kontrolerów, fence leases/run, nowy stream epoch, kontrola hash/revisions; dopiero nowe źródło. Częściowy restore nie jest zwolniony z rotacji całej instalacji |
+| Zmiana map/config | Najpierw withdrawal/fence, nowe zatwierdzone piny i run. Stare rows/komendy/mapa nie zasilają nowej projekcji |
+| Cofnięcie/rozjazd UTC | U przekracza250ms lub porównanie UTC z monotonic wykrywa skok → unknown/fence; już wygasły dowód nie wraca po cofnięciu UTC |
+| Przeciążenie / dysk pełny | RESOURCE_EXHAUSTED/credit0, ograniczone spool/queues, alarm i source TTL. Coalescing wyłącznie kandydatów z gap. Withdrawal ma rezerwę zasobów i nie czeka na Analytics |
+
+Backend-instance jest dodatkowym fence procesu, nie nowym installation_epoch. W obecnym planie jeden host API jest właścicielem ingestu. Startup blokuje konkurencyjny host; wznowiony stary proces sprawdza aktualny backend-instance pod lock w każdej mutacji. W przyszłym HA potrzebny osobny zatwierdzony model ownership; nie wolno po prostu skalować replik z tym startup reset. Epoch porównuje się z aktywną konfiguracją provisioningu i kopią DB; mismatch blokuje ingest i availability readiness. Przechowywanie epoch wyłącznie w tej samej kopii bazy nie chroni restore.
+
+Lease jest ograniczony zarówno terminem serwera, jak i monotonicznym budżetem lokalnej sesji backendu. Odnowienie po oczekiwaniu na lock ponownie sprawdza expiry i skoki czasu; przy braku wiarygodnego zegara nie przedłuża autorytetu. Widoczność przy GET/SSE także filtruje deadline/fence nawet bez działania watchdoga. Nigdy nie persistować reusable TTL, który restart/replay może uruchomić od nowa.
+
+### Tożsamość i PKI
+
+mTLS bezpośrednio w Kestrel z dedykowanym prywatnym trust bundle. SAN URI np. `urn:parkvision:agent:<opaque-id>` mapowany na enrollment (agent ID, dozwolone cert thumbprint/serial/issuer, aktywny status), potem na parking i pełne camera keys z config revision. SAN weryfikowany dokładnie, CN ani podany agent_id nie są tożsamością. Zaufany cert bez enrollment/grantu nie uzyskuje prawa publikacji. Per-frame sprawdzane epoch/session/fence/scope; TLS connection nie zamraża autoryzacji na całe30min.
+
+Jedna mała offline CA + issuing workflow admina wystarczą; nie dodajemy Vault/OIDC/automatycznej infrastruktury PKI. Klucz CA poza hostem API. Klucze agentów tworzone lokalnie,0600, tylko UID usługi, poza repo i logami, mount read-only; rotacja przez nowy klucz/cert i ograniczone nakładanie aktywnych thumbprintów. Revoke w enrollment/denylist natychmiast zamyka przypisane streamy, unieważnia lease i wycofuje stan, nawet jeśli TLS sesja trwa. Data ważności certyfikatu jest sprawdzana również timerem streamu. Zmiana bundle wymaga kontrolowanego reload/restart; stary cert odrzucony przed końcem overlap. Próby rotacji/revoke żywego streamu są bramką M3.2, nie zaliczonym testem PoC. PoC używa jednorazowej CA i celowo RevocationMode.NoCheck z lokalnym testowym enrollment; tego ustawienia nie wolno kopiować jako kompletną politykę produkcji.
+
+Tenant nie jest nowym polem domenowym: obecny model to instalacja i parking-scoped grants. Przyszłe niezależne organizacje wymagają osobnej migracji RLS/modelu przed wielodostępnym wdrożeniem, nie zaufania tenant_id z envelope. N02/N03 blokują wprowadzanie innych writerów konfiguracji bez sprawdzenia pinów; ingest ma własne ograniczone DML tylko na tabelach runtime, bez prawa zmiany zatwierdzonego katalogu. Logi: codes/rozmiary/hash/correlation, autoryzowane ID w ograniczonym audycie; bez cert private keys, RTSP URL, raw snapshot/frame_result i obrazu. Publiczny klient nie poznaje Agent/Engine IDs ani źródeł kamer.
+
+<a id="m20-historia-agregacja-i-retencja"></a>
+
+## M2.0 — historia, agregacja i retencja
+
+Historia to kwalifikacja obserwowana w określonym przedziale, nie liczba publikacji i nie prawdziwy czas fizycznego postoju. Evidence horizon dotyczy obserwacji/werdyktu Engine; renewal ciągłego dowodu przed expiry może rozszerzyć odcinek, retransmisja/heartbeat nie może. Metryki przechowują jawnie: qualified free/occupied duration, unknown, stale, gap, unobserved, configured slot-time oraz coverage, osobno source_class, authority, map/config revision i algorithm_version. Śledzenie inferred/estimate jest osobnym wymiarem, nie qualified availability. Kategorie czasu są rozłączne według reguły gap → stale → unknown/unobserved przy braku kwalifikacji; przyczyny można zachować dodatkowo, bez podwójnego sumowania. Nie mieszać czasu parkingu z sumą slot-time.
+
+| Wariant | Zalety | Koszt / ryzyko |
+| --- | --- | --- |
+| Godzinowy batch | Małe opóźnienie raportu i ograniczony zakres retry/korekty | Powtarza skan szczegółów, watermark zamknięcia i rezerwa na late events; koszt slot-hour nawet bez zmian |
+| Dzienny batch | Mało rekordów i prosty job | Do25h oczekiwania DST, większy backlog i szczegóły potrzebne do zakończenia doby; brak intraday raportu |
+| Inkrementalny | Praca proporcjonalna do zmian, szybki checkpoint, przedziały ciągłych stanów | Trudniejsze korekty poza kolejnością i recovery; renewal nie zawsze da się złączyć; nie zastępuje weryfikacji zamknięcia |
+| Mieszany — rekomendowany | Małe porcje reducerów + kontrola godziny/doby + trwałe kompaktowe podsumowania | Więcej stanu roboczego i wymagana niezależna weryfikacja przed cleanup; bez atomowego checkpointu podwójne zliczenie |
+
+### Projekt tabel i procesu M2.3
+
+1. `runtime_inbox` (numeric source index/gen, exact envelope/hash i commit reference) ma własny horyzont deduplikacji; kompaktowy tombstone tożsamości nie jest automatycznie usuwany z historią. Po wygaszeniu run/generation fencing pozwala odmówić dawnego retry bez przechowywania wszystkich blobów. Stan aktywnego run nie może utracić fingerprintów i potem akceptować zmienionego starego indexu.
+2. `history_facts` partycjonowane po recorded_at UTC, z `(parking,history_sequence,event_version)` i efektywnym czasem, oryginalnym deadline, authority/session/source_class/pinami, slot set i przyczyną. Małe append batch i dedup w transakcji ingest. Zdarzenia nie mają obrazów ani raw inference. Indeks lokalny `(parking,history_sequence)`; unikat globalny nie jest udawany przez partition PK pozbawiony klucza partycji. Dedup pozostaje niepartycjonowanym inbox, a sequence alokowana pod authority parkingu.
+3. `history_intervals`/stan reducera: półotwarte [start,end), slot tuple, rewizja, state/quality, authority i źródłowy zakres facts. Łączenie tylko ciągłych/nakładających się **ważnych** odcinków o identycznych wymiarach, bez gap, expiry, zmian revision/session/authority. Następny inny stan skraca poprzedni; na przykład free do5, renewal w3 do8, occupied w7 do10 daje free[0,7), occupied[7,10), potem stale. Renewal w6 po expiry5 nie uzupełnia [5,6). Unknown i niesłuszne stare odnowienie nie odżywiają free (F01-R1).
+4. Trwałe `parking_hour_summary` (parking/obszar, bucket_start/end UTC, revision, tzdb/algorithm), `slot_day_summary` i `parking_day_summary`: integer microseconds per rozłączna kategoria, configured slot-time, coverage, late/gap/correction flags, input sequence bounds i digest wejścia. Per-slot-hour tylko jeżeli uzasadni go produkt/budżet, nie zakładamy jego wiecznej retencji. Zakres kolumn i indeksów mierzyć przed M2.3. Slot-day zachowuje dawne członkostwo, nie dołącza dzisiejszego sektora.
+5. `aggregation_checkpoint`/dirty ranges i `partition_processing_manifest`: source high-water, algorithm, input count/hash, sum control, zakres korekt, verification status/verified_at. Worker pobiera parkingowy advisory lock i bounded batch po history_sequence; zapisuje zastąpione agregaty i checkpoint atomowo, nie dodaje przyrostów drugi raz przy retry. Używa snapshotu MVCC/high-water; nowy ingest powyżej granicy trafia do kolejnego przebiegu, late effective_at oznacza dirty history buckets, nie cichy skip. Weryfikacja niezależnym query/reference sweepem liczy sumy także unknown/gap, nie tylko checksum wierszy.
+
+Rzeczywista niezmienność rewizji i pełne composite FK muszą być domknięte przed nowymi writerami konfiguracji (N01–N03). Nowy model nie zmienia migracji M0/M1 w M2.0. Wszystkie source uint64 mają numeric(20,0) CHECK; wewnętrzny history_sequence może być signed bigint z jawnym fail-closed przed końcem zakresu, nigdy wrap.
+
+### Czas, korekty i bezpieczne usuwanie
+
+UTC przechowuje się trwale; timezone i wersja tzdb są pinem klasyfikacji bucketów. Doba ma23/24/25h; historyczny slot/config podlega okresowi aktywności, nie zawsze86400s. Powtórzona lokalna godzina jesienna ma dwa różne UTC bucket IDs. Agregacja civil-day jest obliczana z przedziałów przed cleanup, z rozcięciem po rzeczywistych granicach strefy; nie wolno ślepo sumować UTC godzin do lokalnej doby, bo offsety mogą mieć minuty i zmieniać się wewnątrz godziny. Korekta timezone nie przepisuje dawnych bucketów bez wersjonowanej operacji i dostępnych szczegółów.
+
+Spóźniony fakt/correction zachowuje recorded_at i effective_at oraz odniesienie do poprzedniego faktu. W otwartym horyzoncie szczegółów worker przelicza całe dotknięte okno do nowej aggregate revision i atomowo zastępuje, nie inkrementuje drugi raz. Zatwierdzony late watermark to operacyjna polityka, nie dowód, że później nic nie przyjdzie. Po usunięciu szczegółów korekta wymaga wystarczającego jawnego źródła/archiwum; inaczej summary jest oznaczone incomplete/correction_unresolved. Brak danych nie jest odgadywanym free.
+
+Cleanup wymaga zamknięcia partycji na nowe zapisy (nowe late facts do aktywnej correction partycji), braku aktywnych batchy czytających usuwany segment, osiągnięcia high-water przez wszystkich wymaganych konsumentów, zerowego dirty backlog dla zakresu, niezależnej reprodukcji summary z nadal dostępnych facts, integralności pinów i zweryfikowanego backup/restore. Krótka transakcja/advisory maintenance lock przechodzi verified→sealed→detached; ponownie sprawdza warunki przed DROP. Awaria pomiędzy fazami jest idempotentna i zachowuje manifest; sam checkpoint nie uprawnia do DELETE. Korekty do sealed zakresu nie mutują jego starych facts.
+
+Proponowany eksperymentalny horyzont szczegółów24–72h i grace spóźnień należy dobrać w M2.3, razem z quota i szybkością odbudowy; **nie jest zatwierdzonym okresem retencji**. Agregaty trwałe, dopóki istnieje uzasadniony produktowo wymóg i zasoby. Jeżeli quota zostaje osiągnięta przed weryfikacją, nie kasujemy cicho nieprzetworzonych danych: alarm, ograniczenie przyjmowania niekrytycznej historii/jawny trwały gap według zatwierdzonej polityki. Withdrawal i unknown działają mimo braku miejsca na szczegóły. Bezstratne łączenie dotyczy zadanych miar czasu/kwalifikacji, a nie odtwarzania każdego renewal/oryginalnej serializacji. Po DROP nie będzie możliwe wyliczenie dowolnej przyszłej metryki ze źródeł, których już nie ma; ta granica musi być jawna dla Analytics.
+
+### Pomiary i model skali
+
+PoC SQL na PostgreSQL18.7/PostGIS3.7.0: 1 200 000 syntetycznych slot-renewals, 1 000 slotów ×1 200 s, dwie ciągłe klasy stanu. Heap/TOAST81 969 152B, indeks37 871 616B, łącznie119 840 768B (~99.9B/fakt); WAL149 756 584B obejmuje INSERT i zbudowanie indeksu. Zredukowane **dla tego ciągłego przypadku**2 000 przedziałów zajęły221 184B, bez dowodu takiej redukcji przy częstych zmianach/gap. 168 000 slot-hour:25 272 320B (~150.4B/wiersz), 7 000 slot-day:1 130 496B (~161.5B/wiersz). Eksperyment rozmiaru użył tmpfs, więc jego czasy SQL nie są prognozą dysku produkcyjnego; osobny test ledger COMMIT używał dyskowego wolumenu i fsync/synchronous_commit=on.
+
+| Założenie (jeden parking publikuje cały swój zakres) | 2 parkingi /4 kamery /200 slotów | 20 /100 /10 000 | 100 /500 /50 000 |
+| --- | --- | --- | --- |
+| Częstotliwość publikacji | 1Hz/parking | 1Hz/parking | 1Hz/parking |
+| Publikacje/dobę | 172 800 | 1 728 000 | 8 640 000 |
+| Slot-renewals/dobę, każdy slot odnowiony1Hz | 17.28 mln | 864 mln | 4.32 mld |
+| Surowy wariant ~100B/fakt, bez WAL/backup | 1.73GB/d | 86.4GB/d | 432GB/d |
+| Trwały slot-day ~162B | 32.4KB/d | 1.62MB/d | 8.10MB/d |
+
+Wariant0.2Hz mnoży renewals przez0.2; wariant2Hz przez2. Obecny Engine publikuje także zdarzenia/heartbeat per kamera; **nie ma gwarancji jednego snapshotu/s/parking**. Przy100 kamerach emitujących1Hz może być100 publikacji/s, a pełny parkingowy snapshot wielokrotnie odnawia te same sloty; gdy100 publikacji/s zawiera średnio500 slotów, to4.32mld pozycji/dobę przed redukcją. Górna granica zależy od liczby naprawdę zmienionych state/deadline, nie tylko odebranych publikacji. Przy50% czasu unknown nie wolno zakładać50% free. Profile są założeniami wymiarującymi, nie zmierzoną pojemnością.
+
+Rzeczywisty terminal snapshot PoC:6 422B, z kompaktowym envelope około7KiB; observation fixture jest większy. Koszt transportu = parking publications/s × zmierzony rozmiar wire, bez obrazów. Dla100pub/s i7KiB to~0.7MiB/s payload, ale przy4MiB limicie~400MiB/s; należy walidować deployment i mierzyć reprezentatywne duże dokumenty, nie ekstrapolować małego terminala. Kopie: file read→Python bytes→protobuf buffer→C-core→Kestrel/ByteString→JSON DOM→Npgsql/WAL; brak zero-copy end-to-end. Runtime walidacja i DB mają ograniczoną współbieżność, ponowny parse source po obu stronach jest kosztem poprawności. PoC rozdziela RPC echo/validation i RPC z prawdziwym COMMIT; nie mierzy produkcyjnej projekcji/SSE ani inferencji. Dane p50/p95/CPU/RSS i surowe logi pozostają w raporcie poza repo.
+
+Przy zmierzonym małym payload parser Python JSON zajmuje dziesiątki mikrosekund; nie wykazano potrzeby simdjson. Nie dodano alternatywnej biblioteki ani nie deklaruje się jej zgodności. Gzip przetestowano rzeczywiście jako kompresję request gRPC i osobno zmierzono rozmiar/CPU; domyślnie off do testów większego profilu, bo oszczędność sieci może nie rekompensować CPU/RAM i ryzyka dekompresji.
+
+
+```mermaid
+stateDiagram-v2
+  [*] --> StartupClosed
+  StartupClosed --> RuntimeFenced: lock startowy / nowy backend_instance
+  RuntimeFenced --> ReadyUnknown: reset sesji i stream epoch
+  ReadyUnknown --> Serving: nowe run i ważne dowody
+  Serving --> Serving: duplikat bez TTL / drugi agent odrzucony
+  Serving --> ReadyUnknown: lease lub source expiry / restart Engine lub Agenta
+  Serving --> SafetyClosed: skok zegara / quota / przeciążenie
+  SafetyClosed --> RuntimeFenced: odzyskanie zasobów i nowa generacja
+  Serving --> RestoreQuarantine: partial lub full restore DB
+  RestoreQuarantine --> EpochRotated: ingress zamknięty / nowy zewnętrzny epoch
+  EpochRotated --> RuntimeFenced: piny i kopia DB zweryfikowane
+  Serving --> StartupClosed: restart backendu
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> OpenPartition
+  OpenPartition --> Processing: MVCC high-water i checkpoint
+  Processing --> OpenPartition: late event / dirty bucket / retry
+  Processing --> Verified: niezależna reprodukcja sum i pinów
+  Verified --> OpenPartition: korekta przed seal
+  Verified --> Sealed: wszyscy konsumenci i backup sprawdzeni
+  Sealed --> Detached: maintenance lock / ponowna kontrola
+  Detached --> Removed: verified manifest / idempotent DROP
+```

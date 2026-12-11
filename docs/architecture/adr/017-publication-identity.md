@@ -1,6 +1,6 @@
 # ADR 017 — Atomowa tożsamość publikacji Engine v0.3.3
 
-Status: wdrożone w kandydacie Engine v0.3.3, do niezależnej weryfikacji. Autoryzacja użytkownika: 10 grudnia 2026. Package 1 M0–M1 pozostaje zaakceptowanym fundamentem; M2/M3 nie rozpoczęto. Ten ADR zastępuje propozycję rozszerzenia źródła z ADR015, bez zmiany jego zasad idempotencji, fences i ważności.
+Status: wdrożone i niezależnie zaakceptowane dla Engine v0.3.3 po zamknięciu PI-01 (10 grudnia 2026). Autoryzacja użytkownika: 10 grudnia 2026. Package 1 M0–M1 pozostaje zaakceptowanym fundamentem; M2/M3 nie rozpoczęto. Ten ADR zastępuje propozycję rozszerzenia źródła z ADR015, bez zmiany jego zasad idempotencji, fences i ważności.
 
 ## Decyzja
 
@@ -65,3 +65,5 @@ Pozostają decyzje przyszłego Package 2: preferowane gRPC/Protobuf i bidirectio
 | Dawny routing z baseline | Używa podzbioru dostępności | Mógł ignorować wersję; nie jest walidatorem nowej tożsamości |
 
 Backend M0–M1 używa RuntimeSource w testach kontraktowych, nie w działającym ingest. Publiczne DTO/OpenAPI, importer katalogu, model i migracje pozostają bez zmian. Badawcze wrappery LiveOutput/run_live wskazują na moduły pakietu; ich fixture/testy dostosowano tylko tam, gdzie odtwarzały stary zapis lub ponownie używały historycznego run_id.
+
+M2.0: [ADR018](018-grpc-integration.md) opisuje odizolowany PoC i projekt transportu; nie zmienia source v2 ani kolejności writera. Szczegółowe ograniczenia dowodowe pominiętych snapshotów są w [kontraktach](../KONTRAKTY.md#ograniczenia-dowodowe-journalu).
