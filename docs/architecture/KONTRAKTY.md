@@ -297,3 +297,56 @@ Typ faktu to zmiana stanu, odnowienie ważności, expiry/withdrawal, source heal
 Przynależność slotu do obszaru/sektora/poziomu i okres jego aktywności wynikają z przypiętej historycznej rewizji, nie z dzisiejszego katalogu. Zmiana konfiguracji zamyka poprzedni przedział. Przy braku pokrycia lub przy awarii pozostaje czas nieznany; nie zaliczamy go do free ani do potwierdzonego postoju. Osobne publiczne SSE może zostać zredukowane/coalesced, ale trwała historia zapisuje każdy przyjęty fakt o stanie/ważności i jawne luki źródła.
 
 Przyszły worker odczytuje fakty po checkpointach i zapisuje agregaty/upsert wraz z checkpointem atomowo. Jego opóźnienie jest jawne. Brak workera nie blokuje runtime; nie ma synchronicznego wywołania Analytics w ingest i nie liczymy statystyk w triggerze. Rotacja w pierwszym wariancie będzie mogła oznaczać wyłącznie obserwowane cykle zajęcia w ciągłym kwalifikowanym pokryciu, bez łączenia cykli przez unknown i bez założenia, że occupied→occupied oznacza ten sam pojazd. Szczegóły metryk, interfejsów i ekranów modułu pozostają poza tym etapem.
+
+## M2.1 — wykonawczy profil Agenta i autoryzowana korekta control
+
+Kandydat implementacji jest w `apps/engine-agent`, instrukcje i pełny model awarii
+w jego README. Engine/source v2 nie zmieniły się. Deployment używa istniejącego
+multi-camera CLI również dla jednej kamery, z dokładnie jednym parkingiem i
+oryginalnymi bajtami current; nie aktywuje samodzielnego live CLI.
+
+Ujawniona luka v1: AgentFrame nie zawiera withdrawal, a ControlAgentFrame ma tylko
+hello/result. Zamknięcie strumienia nie odróżnia terminalnego wycofania od
+przejściowego przerwania z prawem resume. Wycofania nie wolno kodować jako
+fikcyjnego source ani niezamówionego CommandResult. Użytkownik osobno autoryzował
+minimalne rozszerzenie i jego testy 11 grudnia 2026.
+
+Dodano unary `AgentControl.Withdraw` na niezależnym control channel, poza credits
+publikacji. Nie zmieniono istniejących RPC ani source schema. SessionGrant musi
+jawnie ogłaszać `withdrawal_supported`; brak capability blokuje aktywację Agenta
+M2.1. Capability obejmuje też korelację `LeaseStatus.heartbeat_sequence` z wysłanym
+heartbeat. Sam remaining_ms bez korelacji nie pozwala liczyć odnowienia od czasu
+późniejszego heartbeat. Odpowiedź liczy lokalny deadline od skorelowanego send,
+konserwatywnie uwzględniając czas transmisji/locku; spóźniona odpowiedź nie ożywia
+wygasłego lease.
+
+WithdrawRequest zawiera request_id, agent/epoch/parking, presence generation,
+lease/session, run i zamknięty reason enum. Dokładne bytes i SHA256 są utrwalane;
+retry jest identyczne. Backend M2.2 **musi** hashować oryginalny wire slice przed
+parsowaniem, autoryzować mTLS enrollment/scope, blokować authority w przyjętym
+porządku, ponownie sprawdzić pełny target i atomowo fence/withdraw. Nie wolno
+wycofać nowszej sesji żądaniem starego targetu. Pusty run jest dozwolony tylko
+przed jego związaniem; wskazany run przy jeszcze niezwiązanym STARTING może
+identyfikować planowany run tej samej sesji. Odpowiedź zawiera request_id, hash,
+WITHDRAWN/ALREADY_WITHDRAWN/TARGET_FENCED i commit_sequence. Pierwsze dwa po trwałym
+COMMIT; TARGET_FENCED potwierdza istniejący trwały fence, nie modyfikuje nowego
+ownership. Powtórzenie request_id o innych bytes to konflikt. Przy partycji sieci
+brak potwierdzenia nie jest udanym withdrawal; Agent zatrzymuje lokalną jednostkę,
+backend nadal obowiązkowo wygasza source/lease. To kontrakt M2.2, nie wdrożony
+produkcyjny ingest w M2.1.
+
+Kontrolowane START/STOP/RESTART mają pusty request i desired_revision równy
+lokalnemu SHA256 immutable manifestu. Typed payloads konfiguracji/routingu nadal
+nie istnieją i nie są wykonywane. Wynik APPLIED oznacza wykonany lifecycle, nigdy
+kwalifikację CV. Nieukończone po crash command_id zwraca INDETERMINATE bez replay
+side effect. STOP/RESTART próbują withdrawal przed oczekiwaniem na proces;
+START wymaga backend grant, a fresh restart nowej generacji/session/run.
+
+Spool jest prywatnym SQLite z FULL synchronous rollback journal; nie zastępuje
+bazy ingest ani testów PostGIS. Trwałe potwierdzenia są porządkowane po lokalnym
+prefiksie wysyłki; checkpoint/delete są atomowe. Niezgodny/non-committing ACK
+zachowuje bytes i zatrzymuje jednostkę. Fenced stare sesje pozostają w kwocie jako
+prywatna kwarantanna; nie są przepinane do nowej authority. Limity, fail-closed
+profile, clock attestation i brak automatycznego kasowania dowodów opisano w
+README Agenta. Pilotaż/WAN, revoke/rotation i pełny wire/source validator backendu
+pozostają M2.2/M3.2 zgodnie z N2/N3.

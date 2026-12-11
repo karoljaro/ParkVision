@@ -1,0 +1,8 @@
+FROM docker.io/library/python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements.lock /build/requirements.lock
+COPY wheels /build/wheels
+RUN python -m pip install --no-index --find-links=/build/wheels --require-hashes -r /build/requirements.lock && python -m pip install --no-index --no-deps /build/wheels/parkvision_engine-0.3.3-py3-none-any.whl /build/wheels/parkvision_engine_agent-0.4.0-py3-none-any.whl && python -m pip check && rm -rf /build
+USER 1000:1000
+ENTRYPOINT ["parkvision-agent"]
+CMD ["--config", "/config/agent.json"]

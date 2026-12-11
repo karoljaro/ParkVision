@@ -741,3 +741,19 @@ stateDiagram-v2
   Sealed --> Detached: maintenance lock / ponowna kontrola
   Detached --> Removed: verified manifest / idempotent DROP
 ```
+
+## Kandydat Engine Agent M2.1 (11 grudnia 2026)
+
+W `apps/engine-agent` powstał odrębny klient Python, bez Torch/inferencji i bez
+HTTP serwera. Nadzoruje zaakceptowany Engine0.3.3 jako osobny proces; reader i
+walidacja/SQLite spool działają poza asyncio, grpc.aio pozostaje w jednej pętli.
+Każdy parking ma własny reader, runtime i scope sesji; publikacje i control używają
+oddzielnych wychodzących kanałów mTLS. Lokalny SQLite nie jest bazą ingest ani
+zamiennikiem PostGIS. Kandydat nie zmienia źródeł Engine, API i migracji Package1.
+
+Ujawniony brak terminalnego Agent→Backend withdrawal rozwiązano po osobnej
+zgodzie użytkownika małym rozszerzeniem istniejącego AgentControl; bez nowej
+usługi infrastrukturalnej. [Dokładna semantyka](KONTRAKTY.md#m21--wykonawczy-profil-agenta-i-autoryzowana-korekta-control)
+i [uruchomienie/ograniczenia](../../apps/engine-agent/README.md).
+M2.1 jest kandydatem do niezależnego review; produkcyjny ingest M2.2 i wcześniejsze
+bramki field/WAN/clock/revoke/backend-validator pozostają osobne.

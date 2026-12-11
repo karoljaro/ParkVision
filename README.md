@@ -1,6 +1,6 @@
 # ParkVision
 
-Backend systemu parkingowego v0.4, Package 1 (M0–M1), obok niezależnego ParkVision Engine v0.3.3. Katalog działa bez modeli ML, Torch i GPU. Stan dostępności, sterowanie agentem, SSE, Identity, routing, Angular i Analytics należą do kolejnych etapów.
+Backend systemu parkingowego v0.4, Package 1 (M0–M1), obok niezależnego ParkVision Engine v0.3.3. Katalog działa bez modeli ML, Torch i GPU. Odrębny Agent M2.1 jest kandydatem do niezależnego review; produkcyjny ingest, dostępność REST/SSE, Identity, routing, Angular i Analytics należą do kolejnych etapów.
 
 ## Uruchomienie lokalne
 
@@ -69,8 +69,18 @@ Backup: `pg_dump -Fc` obejmuje katalog, oryginały i projekcje; osobno chronić 
 
 [Architektura](docs/architecture/ARCHITEKTURA.md), [kontrakty](docs/architecture/KONTRAKTY.md), [ADR015 i blokada przyszłego ingest](docs/architecture/adr/015-contract-hardening.md), [roadmapa](docs/architecture/ROADMAP.md), [pochodzenie](docs/architecture/PROVENANCE.md), [zasady pracy](AGENTS.md). Raport wykonania, logi i RESUME są poza repozytorium. Żadna część Package 1 nie zmienia źródeł Engine.
 
-Engine v0.3.3 przygotowuje source v2 z atomową tożsamością publikacji; [ADR017](docs/architecture/adr/017-publication-identity.md) opisuje kontrakt i granicę przyszłego Package 2. Package 1 pozostaje historycznie zaakceptowanym M0–M1; ingest i Agent nie są zaimplementowane.
+Engine v0.3.3 przygotowuje source v2 z atomową tożsamością publikacji; [ADR017](docs/architecture/adr/017-publication-identity.md) opisuje kontrakt i granicę przyszłego Package 2. Package 1 pozostaje historycznie zaakceptowanym M0–M1; produkcyjny ingest pozostaje poza zakresem, a kandydat Agenta M2.1 jest opisany poniżej.
 
 ## M2.0 — architektura integracji i laboratorium gRPC
 
-[ADR018](docs/architecture/adr/018-grpc-integration.md) projektuje wychodzący gRPC/mTLS Agenta, dwukierunkowe publikacje i ACK po COMMIT, bez FastAPI/brokera. [Kontrakt Protobuf](contracts/engine-grpc/v1/integration.proto) jest niezależny od source v2 i publicznego REST/SSE. [PoC i odtworzenie testów](experiments/m20-grpc/README.md) obejmują Python3.15.2 i ASP.NET Core11 lokalnie oraz w Podmanie. To laboratorium kompatybilności, nie wdrożony Agent/ingest. [Plan M2.1–M3.2](docs/architecture/ROADMAP.md) wymaga osobnego zlecenia; projekt historii wycofuje90 dni szczegółów na rzecz krótkiej historii i weryfikowanych trwałych podsumowań. Nowe decyzje M2.0 oczekują niezależnego review.
+[ADR018](docs/architecture/adr/018-grpc-integration.md) projektuje wychodzący gRPC/mTLS Agenta, dwukierunkowe publikacje i ACK po COMMIT, bez FastAPI/brokera. [Kontrakt Protobuf](contracts/engine-grpc/v1/integration.proto) jest niezależny od source v2 i publicznego REST/SSE. [PoC i odtworzenie testów](experiments/m20-grpc/README.md) obejmują Python3.15.2 i ASP.NET Core11 lokalnie oraz w Podmanie. To laboratorium kompatybilności, nie wdrożony Agent/ingest. [Plan M2.1–M3.2](docs/architecture/ROADMAP.md) wymaga osobnego zlecenia; projekt historii wycofuje90 dni szczegółów na rzecz krótkiej historii i weryfikowanych trwałych podsumowań. M2.0 zostało zaakceptowane z nieblokującymi ograniczeniami; IR-M20-01 zamknięto niezależnie. Nowa implementacja M2.1 wymaga osobnego review.
+
+## M2.1 — Engine Agent (kandydat do niezależnego review)
+
+[Odrębny Agent](apps/engine-agent/README.md) nadzoruje niezmieniony Engine0.3.3,
+waliduje source v2, utrwala exact envelope/spool i inicjuje gRPC/mTLS publication
+oraz control. M2.1 dodaje autoryzowane jawne withdrawal do istniejącej usługi
+AgentControl i korelację heartbeat. Backend produkcyjny ingest nadal należy do
+M2.2; harness testowy nie jest dowodem durable ACK produkcyjnej bazy. Instrukcje
+instalacji, systemd, kontenera i ograniczeń są w README Agenta. Nie oznacza to
+akceptacji terenowej, live ani wdrożenia całego Package2.

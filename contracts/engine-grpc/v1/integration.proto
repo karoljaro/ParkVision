@@ -41,9 +41,10 @@ message Receipt {
   string code = 9; uint32 retry_after_ms = 10;
 }
 message OpenSession { string agent_id = 1; string parking_id = 2; string installation_epoch = 3; uint32 transport_version = 4; string agent_session_id = 5; string lease_id = 6; optional uint64 fencing_generation = 7; }
-message SessionGrant { string installation_epoch = 1; string parking_id = 2; string lease_id = 3; uint64 fencing_generation = 4; string agent_session_id = 5; uint32 lease_remaining_ms = 6; uint32 max_inflight_bytes = 7; uint32 max_inflight_messages = 8; }
+message SessionGrant { string installation_epoch = 1; string parking_id = 2; string lease_id = 3; uint64 fencing_generation = 4; string agent_session_id = 5; uint32 lease_remaining_ms = 6; uint32 max_inflight_bytes = 7; uint32 max_inflight_messages = 8; bool withdrawal_supported = 9; }
 message Heartbeat { string lease_id = 1; uint64 fencing_generation = 2; string run_id = 3; uint64 heartbeat_sequence = 4; }
-message LeaseStatus { uint32 remaining_ms = 1; bool fenced = 2; }
+// Correlation prevents a delayed renewal from being timed against a newer send.
+message LeaseStatus { uint32 remaining_ms = 1; bool fenced = 2; optional uint64 heartbeat_sequence = 3; }
 message AgentFrame { oneof body { OpenSession open = 1; FrozenPublication publication = 2; Heartbeat heartbeat = 3; } }
 message BackendFrame { oneof body { SessionGrant grant = 1; Receipt receipt = 2; LeaseStatus lease = 3; } }
 service PublicationIngest { rpc Connect(stream AgentFrame) returns (stream BackendFrame); }
@@ -52,4 +53,25 @@ message Command { string command_id = 1; string parking_id = 2; string installat
 enum CommandKind { COMMAND_KIND_UNSPECIFIED = 0; START = 1; STOP = 2; RESTART = 3; APPLY_CONFIGURATION = 4; ROUTE = 5; }
 message CommandResult { string command_id = 1; string parking_id = 2; uint64 fencing_generation = 3; string status = 4; bytes result = 5; }
 message ControlAgentFrame { oneof body { ControlHello hello = 1; CommandResult result = 2; } }
-service AgentControl { rpc Connect(stream ControlAgentFrame) returns (stream Command); }
+// M2.1: safety operation on the independent control channel, outside publication
+// credits. A grant without withdrawal_supported MUST NOT activate an M2.1 unit.
+// Persist exact request bytes and retry them unchanged. Hash binds all fields.
+// Backend must authorize mTLS enrollment and recheck the complete target under
+// the authority lock; fence/withdraw COMMIT precedes WITHDRAWN. A stale target
+// never withdraws a newer session. Empty run_id is valid only before run binding.
+enum WithdrawalReason { WITHDRAWAL_REASON_UNSPECIFIED = 0; SOURCE_FAILED = 1; SOURCE_EXPIRED = 2; LOCAL_STATE_FAILED = 3; OPERATOR_STOP = 4; AGENT_SHUTDOWN = 5; }
+message WithdrawRequest {
+  string request_id = 1; string agent_id = 2; string installation_epoch = 3;
+  string parking_id = 4; optional uint64 fencing_generation = 5;
+  string lease_id = 6; string agent_session_id = 7; string run_id = 8;
+  WithdrawalReason reason = 9;
+}
+enum WithdrawalDisposition { WITHDRAWAL_DISPOSITION_UNSPECIFIED = 0; WITHDRAWN = 1; ALREADY_WITHDRAWN = 2; TARGET_FENCED = 3; }
+message WithdrawalReceipt {
+  string request_id = 1; bytes request_sha256 = 2;
+  WithdrawalDisposition disposition = 3; optional uint64 commit_sequence = 4;
+}
+service AgentControl {
+  rpc Connect(stream ControlAgentFrame) returns (stream Command);
+  rpc Withdraw(WithdrawRequest) returns (WithdrawalReceipt);
+}

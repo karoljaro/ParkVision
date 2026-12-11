@@ -1,6 +1,6 @@
 # ADR 018 — M2.0: gRPC, strumienie i granice dowodów
 
-Status: **propozycja wykonawcza do niezależnego review M2.0**. PoC zweryfikowany; nie jest akceptacją M2.0 ani implementacją M2.1–M3.2. Baseline `1c99315`. Zastępuje wybór HTTP/JSON Agent–Backend w ADR004 i starsze fragmenty architektury/kontraktów. ADR015 pozostaje nadrzędny dla bezpieczeństwa, zegarów i fences; poniższe zmienia tylko reprezentację envelope i wycofaną politykę retencji. ADR017/source v2 pozostaje niezależny.
+Status: **M2.0 zaakceptowane niezależnie z nieblokującymi ograniczeniami**, IR-M20-01 zamknięte. M2.0 nadal nie jest implementacją Agenta ani ingestu. Autoryzowana korekta wykonawcza M2.1 na końcu ADR jest częścią nowego kandydata, oczekującego osobnego review. Historyczny baseline M2.0: `1c99315`. Zastępuje wybór HTTP/JSON Agent–Backend w ADR004 i starsze fragmenty architektury/kontraktów. ADR015 pozostaje nadrzędny dla bezpieczeństwa, zegarów i fences; poniższe zmienia tylko reprezentację envelope i wycofaną politykę retencji. ADR017/source v2 pozostaje niezależny.
 
 ## Decyzje i uzasadnienie
 
@@ -36,3 +36,17 @@ HTTP/JSON pozostaje sensowny dla publicznego API, lecz wymagałby osobnych mecha
 PoC nie implementuje produkcyjnych usług z integration.proto, nowej migracji, Agenta, publicznej dostępności ani SSE. Test ledger nie implementuje authority/session i nie udaje pełnego ingestu. Dwa parkingi w rzeczywistym snapshot fixture służą wyłącznie testowi transportu; docelowy profil jednostki jednego parkingu musi odrzucić taki snapshot bez cichego rozdzielania. Nie jest to wada Engine: katalog wspiera mapy wielu parkingów; przygotowanie zatwierdzonych artefaktów jednostek wymaga osobnego workflow.
 
 Wyniki są dowodem kompatybilności, nie pojemności pilota/field readiness. Pozostają testy długotrwałe, rzeczywiste WAN/utraty pakietów, rotacja certyfikatu na żywym streamie, pełne lock races, publiczny SSE i pełna ścieżka replace→projekcja→SSE w milestone'ach wdrożeniowych. Power loss nośnika nie był symulowany. N01–N03 katalogu nie są naprawiane w M2.0; żaden nowy writer konfiguracji nie może ominąć bramki ich domknięcia. [Plan M2.1–M3.2](../ROADMAP.md).
+
+## Korekta wykonawcza M2.1 (11 grudnia 2026)
+
+W trakcie implementacji ujawniono brak jawnego Agent→Backend withdrawal,
+niezależnego od publication credits i semantyki przejściowego disconnect/resume.
+Użytkownik autoryzował minimalne rozszerzenie i testy. `AgentControl.Withdraw`
+wiąże pełny target i hash utrwalonych request bytes; potwierdzenie jest odrębne
+od receipt publikacji. Dodano capability w grant i korelację lease status z
+heartbeat. Istniejące RPC/field numbers i source v2 pozostają zgodne strukturalnie;
+nowa obowiązkowa capability jest jawną bramką semantyczną Agenta M2.1, więc stary
+backend nie aktywuje tej wersji klienta. [Semantyka i wymagany przyszły COMMIT](../KONTRAKTY.md#m21--wykonawczy-profil-agenta-i-autoryzowana-korekta-control).
+Test harness sprawdza realny mTLS/strumienie i symulowane authority/ACK, nie
+produkcję M2.2. Generowanie obu języków/API build i osobne testy semantyczne nadal
+są obowiązkowe obok descriptor gate.

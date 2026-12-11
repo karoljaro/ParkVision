@@ -1,0 +1,31 @@
+[Unit]
+Description=ParkVision Engine Agent
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=parkvision
+Group=parkvision
+UMask=0077
+StateDirectory=parkvision-agent
+StateDirectoryMode=0700
+ExecStart=/opt/parkvision/agent/bin/parkvision-agent --config /etc/parkvision/agent.json
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/parkvision-agent
+PrivateTmp=yes
+TasksMax=1024
+# Set MemoryMax/CPUQuota from the measured Engine host profile, including ML.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

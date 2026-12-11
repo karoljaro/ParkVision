@@ -1,0 +1,2 @@
+-r requirements.lock
+grpcio-tools==1.86.0 --hash=sha256:d027c109864ac57c06f552e526c3e50414206ea2fb0939aa904d1d0c4c0699fa

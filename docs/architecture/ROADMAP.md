@@ -69,3 +69,13 @@ M2.0 jest wyłącznie architekturą/eksperymentem ([ADR018](adr/018-grpc-integra
 - **Odpowiedzialność / poza zakresem:** bez Kubernetes/brokera/nowego IAM i bez deklaracji field readiness CV na podstawie testów sieciowych. Finalne wdrożenie live wymaga własnych operator approvals i kwalifikacji źródeł.
 
 Proponowane porcje wewnętrzne: M2.1a reader/spool→M2.1b streams/supervision; M2.2a schema/validator→M2.2b transactional safety; M2.3a model/oracle→M2.3b reducer→M2.3c retention/performance. To podział implementacji, nie nowy zakres funkcjonalny.
+
+### Status wykonania M2.1 (11 grudnia 2026)
+
+Kandydat `apps/engine-agent` realizuje reader/spool/publication/control, mTLS,
+supervisor oraz autoryzowane minimalne withdrawal/correlated heartbeat extension.
+Raport i dowody są w nowym zewnętrznym katalogu wykonania M2.1. Status kandydata
+nie jest niezależną akceptacją. Produkcyjny backend M2.2 nie został rozpoczęty.
+M20-N1: osobne manifesty/mapy przygotowane przed rzeczywistymi przebiegami Engine;
+bez dzielenia snapshotów, demonstration bez kwalifikacji live. N2 i N3 zachowują
+wcześniejsze bramki pojemności, backend validator i typed config/routing.

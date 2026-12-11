@@ -36,6 +36,28 @@
         "SOURCE_CLASS_UNSPECIFIED": 0,
         "TEST": 4
       }
+    },
+    "parkvision.integration.v1.WithdrawalDisposition": {
+      "reserved_names": [],
+      "reserved_ranges": [],
+      "values": {
+        "ALREADY_WITHDRAWN": 2,
+        "TARGET_FENCED": 3,
+        "WITHDRAWAL_DISPOSITION_UNSPECIFIED": 0,
+        "WITHDRAWN": 1
+      }
+    },
+    "parkvision.integration.v1.WithdrawalReason": {
+      "reserved_names": [],
+      "reserved_ranges": [],
+      "values": {
+        "AGENT_SHUTDOWN": 5,
+        "LOCAL_STATE_FAILED": 3,
+        "OPERATOR_STOP": 4,
+        "SOURCE_EXPIRED": 2,
+        "SOURCE_FAILED": 1,
+        "WITHDRAWAL_REASON_UNSPECIFIED": 0
+      }
     }
   },
   "messages": {
@@ -417,6 +439,14 @@
           "oneof": null,
           "optional": false,
           "type": 8,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "heartbeat_sequence",
+          "oneof": "_heartbeat_sequence",
+          "optional": true,
+          "type": 4,
           "type_name": ""
         }
       },
@@ -832,6 +862,14 @@
           "optional": false,
           "type": 13,
           "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "withdrawal_supported",
+          "oneof": null,
+          "optional": false,
+          "type": 8,
+          "type_name": ""
         }
       },
       "reserved_names": [],
@@ -890,6 +928,122 @@
       },
       "reserved_names": [],
       "reserved_ranges": []
+    },
+    "parkvision.integration.v1.WithdrawRequest": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "request_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "agent_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "installation_epoch",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "parking_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "fencing_generation",
+          "oneof": "_fencing_generation",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "lease_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "7": {
+          "label": 1,
+          "name": "agent_session_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "8": {
+          "label": 1,
+          "name": "run_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "reason",
+          "oneof": null,
+          "optional": false,
+          "type": 14,
+          "type_name": ".parkvision.integration.v1.WithdrawalReason"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.WithdrawalReceipt": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "request_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "request_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "disposition",
+          "oneof": null,
+          "optional": false,
+          "type": 14,
+          "type_name": ".parkvision.integration.v1.WithdrawalDisposition"
+        },
+        "4": {
+          "label": 1,
+          "name": "commit_sequence",
+          "oneof": "_commit_sequence",
+          "optional": true,
+          "type": 4,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
     }
   },
   "services": {
@@ -899,6 +1053,12 @@
         ".parkvision.integration.v1.Command",
         true,
         true
+      ],
+      "Withdraw": [
+        ".parkvision.integration.v1.WithdrawRequest",
+        ".parkvision.integration.v1.WithdrawalReceipt",
+        false,
+        false
       ]
     },
     "parkvision.integration.v1.PublicationIngest": {

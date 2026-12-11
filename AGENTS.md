@@ -12,3 +12,5 @@
 - Nie ustawiać operator approval/approved_by/approved_at na podstawie importu lub testu. Zachować źródłową deklarację osobno od uwierzytelnionej decyzji.
 - Przed pracą sprawdzić branch/HEAD/status i zachować cudze zmiany. Bez zmiany gałęzi, Git staging, commit, push, merge i PR, dopóki użytkownik nie zleci tego osobno.
 - Nie delegować pracy agentom automatycznie. Sprawdzenia krytyczne obejmują kontrakt, prywatność, bazę i spójność historycznej rewizji, z rozróżnieniem verified/partial/unverified.
+
+- Nowe zlecenie z 11 grudnia 2026 autoryzuje M2.1 Engine Agent oraz minimalne rozszerzenie withdrawal i jego testy. Poprzednie ograniczenie M0/M1 nie blokuje tego zlecenia. M2.2/produkcja ingest, dalsze milestone'y i zmiany zaakceptowanego Engine pozostają poza zakresem. Kandydat Agenta: `apps/engine-agent`; niezależna akceptacja w osobnej sesji.
