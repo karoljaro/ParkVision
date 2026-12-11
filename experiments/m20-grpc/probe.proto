@@ -1,0 +1,15 @@
+syntax = "proto3";
+package parkvision.m20;
+option csharp_namespace = "ParkVision.M20";
+import "integration.proto";
+// Transport compatibility only: echo is NOT a durable receipt.
+message ProbeRequest { parkvision.integration.v1.FrozenPublication publication = 1; uint64 number = 2; string text = 3; parkvision.integration.v1.CameraKey camera = 4; uint32 delay_ms = 5; uint32 repeat = 6; bool disconnect = 7; bytes padding = 8; uint32 fault_phase = 9; bytes journal_record_utf8 = 10; }
+message ProbeReply { bytes snapshot = 1; uint64 number = 2; string text = 3; parkvision.integration.v1.CameraKey camera = 4; string agent_id = 5; uint32 count = 6; bytes fingerprint = 7; }
+message CommitReply { string disposition = 1; uint64 receipt_sequence = 2; bytes envelope_sha256 = 3; }
+service CompatibilityProbe {
+ rpc CommitProbe(ProbeRequest) returns (CommitReply);
+ rpc Unary(ProbeRequest) returns (ProbeReply);
+ rpc Upload(stream ProbeRequest) returns (ProbeReply);
+ rpc Download(ProbeRequest) returns (stream ProbeReply);
+ rpc Exchange(stream ProbeRequest) returns (stream ProbeReply);
+}
