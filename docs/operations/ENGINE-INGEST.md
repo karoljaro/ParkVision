@@ -1,6 +1,6 @@
-# Engine ingest and occupancy history (M2.2/M2.3 candidate)
+# Engine ingest and occupancy history (accepted M2.2/M2.3 baseline)
 
-Implemented in the existing API; independent review remains required. Public REST/SSE availability and analytics endpoints belong to M3.1. The accepted Engine and Agent remain unchanged.
+Implemented in the existing API; the M2.2/M2.3 baseline was independently accepted with non-blocking findings in d17717b. M3 extensions remain a candidate for independent review. Public availability REST/SSE and operational extensions are described in [M3 operations](PUBLIC-AVAILABILITY.md). Analytics endpoints remain outside this scope. Engine is unchanged; Agent M3 adds private diagnostics, offline archive-first quarantine maintenance and a targeted receipt race fix.
 
 ## Provision and start
 
@@ -56,3 +56,7 @@ Migration `20261212013000_HistoryRepair` upgrades the original candidate without
 Migration `20261212120000_HistoryGapBarrier` and duration algorithm `occupancy-duration-v2` repair IR-M23-R01. **Stop the previous worker before migration and deploy the matching API binary before restarting it.** Old summaries become unverified, old restore proofs and staged generations are invalidated, and retained source/contribution windows are queued for recomputation. Drain the aggregation backlog before taking a fresh backup and renewing cleanup proofs. A bucket containing any v1 contribution or legacy archived total remains unverified even while its other windows are already v2. Cleanup rejects legacy contribution/final-total versions; copying a `verified` flag is insufficient.
 
 The migration does not reopen sealed ranges or infer facts that cleanup has already removed. Their v1 summaries stay unverified. For those ranges, restore complete archived source data in a separate recovery database, reopen the required source scopes, rebuild all bucket windows with v2, and independently compare the complete output before replacing affected production history or renewing proofs. Keep any legacy final-total witness until complete source reconstruction has been established; a partial reconstruction must not clear that guard. This is an explicit recovery requirement, not an automatic data repair or a production DR drill. Without the archived sources, historical values cannot be certified and cleanup remains blocked for that scope. Existing Engine/Agent publication and durable ACK contracts are unchanged.
+
+## M3 checkpoint integration
+
+M3 supplies a public outbox consumer checkpoint and bounded replay retention. The old statement that no outbox rows are removed is historical: consumed payloads are now cleaned only after checkpointing and preserving correction context. Retry/withdrawal identities use the explicit safe compaction procedure, not age-only deletion. See [PUBLIC-AVAILABILITY](PUBLIC-AVAILABILITY.md). The accepted five-migration M2.3 baseline remains unchanged; M3 adds migration six and retains `occupancy-duration-v2`, restore proof2, defaults72h+24h and disabled history cleanup.

@@ -61,12 +61,25 @@ M2.0 jest wyłącznie architekturą/eksperymentem ([ADR018](adr/018-grpc-integra
 ### M3.2 — operacje, reconnect i testy odporności
 
 - **Cel / zakres:** domknąć obserwowalność Agent–DB–SSE, control reconciliation, cert rotation/revoke, restart/network/load/restore drills i instrukcje operatora. Krytyczne reconnect/fencing z M2.1/M2.2 działają od początku; M3.2 je weryfikuje i operacjonalizuje, nie odkłada bezpieczeństwa.
-- **Zależności:** M2.1–M3.1; profile deploymentu i zatwierdzone budżety, realistyczne hosty (WAN/GPU nie zastępowane loopback).
+- **Zależności:** M2.1–M3.1; istniejący lokalny profil demonstracyjny i jego zmierzone limity zasobów. Decyzją użytkownika z 12 grudnia 2026 lokalna emulacja WAN jest wystarczająca do odbioru komunikacji sieciowej akademickiego ParkVision v0.4; rzeczywisty WAN między niezależnymi hostami nie jest bramką odbioru. Istniejący dowód GPU na RTX4070 zachowuje ważność.
 - **Funkcjonalne / NFR:** metryki age/lag/U/queue/spool/ACK/gaps/lease/fence/DB/reducer/SSE i parking→camera diagnostyka R03; niskokardynalne etykiety, bez sekretów. Stop/config command idempotency i alarmy infrastruktury oddzielone od kwalifikacji CV. Obecna stabilna architektura jednego backendu, bez dorozumianego HA.
 - **Niezmienniki:** recovery nie odżywia dowodu; stary cert odcięty także na istniejącym streamie; stare process instance/generation/run/epoch nie wracają po restore lub partition. Deployment nie nadaje operator approval.
-- **Akceptacja / testy:** procesy SIGTERM/SIGKILL, rzeczywista utrata połączenia i opóźnienia/pakiety, powolny DB/wyczerpana pula, dysk/RAM/CPU quotas, długi outage/backlog, duże4MiB dokumenty/32kamery i burst; jednoczesne revoke/renew/ingest, cert expiry/overlap rotation; partial/full restore i drift konfiguracji; accepted-before-lost-ACK po restarcie i exact exclusive expiry. Minimum uzgodniony soak z raportem zasobów/utraconych faktów.
+- **Akceptacja / testy:** w zaakceptowanym lokalnym profilu demonstracyjnym: SIGTERM/SIGKILL, rzeczywista utrata połączenia TCP oraz kernelowa emulacja opóźnień/jitteru/strat pakietów, powolny DB/wyczerpana pula, dysk/RAM/CPU quotas, outage/backlog, duże4MiB dokumenty/32kamery i burst; jednoczesne revoke/renew/ingest, cert expiry/overlap rotation; partial/full restore i drift konfiguracji; accepted-before-lost-ACK po restarcie i exact exclusive expiry. Uzgodniony lokalny soak30min z raportem zasobów/utraconych faktów. Istniejące syntetyczne profile graniczne (w tym padding dokumentów4MiB, reconnect-overlap burst i65s/1024-item backlog) są wystarczające dla tego zakresu akademickiego; nie wymagają komercyjnego rozkładu ruchu ani wielogodzinnej kwalifikacji pojemności.
 - **Dowody:** reproducible drills, rozróżnienie PASS/FAIL/BLOCKED/NOT EXECUTED/NOT APPLICABLE, surowe logi i hashe/trace timelines, RTO/RPO zmierzone osobno od celów, brak inferencji w backendzie, integralność zaakceptowanych komponentów i instrukcja odbudowy.
-- **Odpowiedzialność / poza zakresem:** bez Kubernetes/brokera/nowego IAM i bez deklaracji field readiness CV na podstawie testów sieciowych. Finalne wdrożenie live wymaga własnych operator approvals i kwalifikacji źródeł.
+- **Odpowiedzialność / poza zakresem:** rzeczywisty WAN między niezależnymi hostami, komercyjny profil obciążenia, produkcyjne SLA i pełna kwalifikacja infrastruktury są **poza aktualnym zakresem akceptacji v0.4**, jako opcjonalny przyszły rozwój. Niewykonane próby zachowują status NOT EXECUTED / poza aktualnym zakresem akceptacji, nigdy PASS. Bez Kubernetes/brokera/nowego IAM i bez deklaracji field readiness CV na podstawie testów sieciowych. Ewentualne przyszłe wdrożenie live wymagałoby własnych operator approvals i kwalifikacji źródeł.
+
+#### Decyzja użytkownika M3.2 — 12 grudnia 2026
+
+Użytkownik jawnie zmienił kryteria odbioru: ParkVision jest projektem akademickim,
+a istniejący lokalny profil demonstracyjny i wykonana emulacja WAN stanowią
+wystarczający zakres weryfikacji komunikacji. Jest to świadoma zmiana zakresu,
+bez nowych testów i bez zmiany implementacji; nie jest dowodem wykonania rzeczywistego
+WAN ani kwalifikacji komercyjnej. Wcześniejsza blokada M3-G01 wynikała z szerszych
+kryteriów. **M3-G01: RESOLVED — zamknięta według zmienionych kryteriów i istniejących
+dowodów lokalnych**, w tym RTX4070, netem, burst, pool/resource faults i backlog.
+Niezmienniki expiry/fencing/durable ACK, prywatność i rozdzielenie demonstration/live
+pozostają wymagane. Werdykt wykonawczy obu milestone'ów: **IMPLEMENTED — READY FOR
+INDEPENDENT REVIEW** w akademickim zakresie v0.4. Niezależnego review nie rozpoczęto.
 
 Proponowane porcje wewnętrzne: M2.1a reader/spool→M2.1b streams/supervision; M2.2a schema/validator→M2.2b transactional safety; M2.3a model/oracle→M2.3b reducer→M2.3c retention/performance. To podział implementacji, nie nowy zakres funkcjonalny.
 
@@ -84,8 +97,60 @@ wcześniejsze bramki pojemności, backend validator i typed config/routing.
 
 Wspólne zlecenie obejmuje obydwa milestone'y bez pośredniego etapu projektowego. Implementacja jest w `Modules/EngineIntegration` i `Modules/OccupancyHistory` istniejącego API; migracja `20261211192000_EngineIntegration`, osobne role ingest/history, opcjonalna nakładka istniejącego compose. M2.1 wydzielono na wyraźne polecenie użytkownika w `dcf3955`, zgodnym z zaakceptowanym manifestem 470 plików.
 
-Wykonano prawdziwy przepływ Engine/Agent→gRPC/mTLS→PostgreSQL dla obu jednostek, regresje trwałości, authority/withdrawal, restart/epoch/restore, historii/korekt/retencji oraz krótkie pomiary z workerem i bez. Kryteria powyżej pozostają podstawą niezależnego review; implementacja nie oznacza niezależnej akceptacji. Wykonawcze dowody i werdykty są w zewnętrznym raporcie M2.2/M2.3. [Konfiguracja i limity](../operations/ENGINE-INGEST.md). WAN, soak, operacyjne DR i rotacja certyfikatów pozostają M3.2.
+Wykonano prawdziwy przepływ Engine/Agent→gRPC/mTLS→PostgreSQL dla obu jednostek, regresje trwałości, authority/withdrawal, restart/epoch/restore, historii/korekt/retencji oraz krótkie pomiary z workerem i bez. Kryteria powyżej pozostają podstawą niezależnego review; implementacja nie oznacza niezależnej akceptacji. Wykonawcze dowody i werdykty są w zewnętrznym raporcie M2.2/M2.3. [Konfiguracja i limity](../operations/ENGINE-INGEST.md). Zakres późniejszych prób sieciowych, soak, recovery i rotacji certyfikatów określa aktualna sekcja M3.2.
 
 ### Poprawki po niezależnym review M2.3 (12 grudnia 2026)
 
 Review kandydata 503 plików: M2.2 APPROVED WITH NON-BLOCKING FINDINGS, M2.3 CHANGES REQUIRED (IR-M23-01–05). Nowa migracja HistoryRepair i poprawki obejmują kompletność permanent summaries, trwałe podzakresy/fair queue, terminalny fence we wszystkich dalszych oknach oraz korekty rolą maintenance i po DETACH. Nowy kandydat wymaga celowanego niezależnego recheck; wcześniejszy werdykt nie jest automatycznie podniesiony. Wymagania M2.2/M2.3 i granice M3 pozostają bez zmian.
+
+### Kandydat M3.1 / M3.2 (12 grudnia 2026)
+
+Wspólne zlecenie autoryzuje publiczny REST/SSE i niezawodność operacyjną w istniejącym
+monolicie. Baseline `d17717b` odpowiada zaakceptowanym506 plikom M2.2/M2.3; findings
+IR-M23-01–05/R01 zamknięto niezależnie. Nowa migracja PublicAvailability jest szóstą;
+nie zmienia algorytmu occupancy-duration-v2, proof2 ani retencji72h+24h/cleanup OFF.
+
+M3.1 ma implementację pełnych publicznych snapshotów, podsumowania w istniejącym
+katalogu, map/config pins, SSE/replay/resync, expiry przy odczycie/serializacji,
+audience privacy, niezależny stream epoch, checkpoint i ograniczony cleanup outbox.
+Profil SSE wykorzystuje pełne zastąpienia zamiast opcjonalnych delt. Wykonywany
+OpenAPI i TS pochodzą z hosta; klient synchronizacji jest narzędziem testowym.
+
+M3.2 ma implementację prywatnej diagnostyki i metryk, health/readiness, telemetryki
+Agenta/Engine, archive-first obsługi kwarantanny, cert revoke na bezczynnym streamie,
+bezpiecznej kompaktacji tożsamości i instrukcji start/upgrade/backup/recovery. Wykryty
+wyścig pre-ACK spool query naprawiono z deterministyczną regresją. Zastosowano
+istniejący compose/overlay, bez nowej infrastruktury. Lokalna walidacja obejmuje
+rzeczywisty mTLS/HTTP/SSE/PostgreSQL, dwa Engine, resync, map3→4, procesy/container
+restart, TCP interruption, lost ACK, cert overlap/revoke, checkpoint/retencję i
+ograniczone profile20/500/2000 SSE. Dokładne wyniki, status uzgodnionego30min soak,
+manifest i odnośniki są w zewnętrznym RAPORT/RESUME.
+
+Aktualny zakres odbioru określa świadoma decyzja użytkownika powyżej, która
+zastępuje wcześniejszy wymóg rzeczywistego WAN i profilu deploymentu. Poza wcześniejszą
+granicą4MiB/32kamer/7500slotów wykonano kernel netem, burst12 reconnect streams,
+wyczerpanie puli DB, ENOSPC spoolu, OOM backendu, CPU throttling, backlog65s/1024 oraz
+równoczesne revoke/renew/ingest. Istniejący lokalny Engine GPU na RTX4070 przeszedł
+po5 inferencji obu demonstratorów. Zakresy i ograniczenia dowodów pozostają jawne
+w RAPORT/RESUME; rzeczywisty WAN ma status **NOT EXECUTED — poza aktualnym zakresem
+akceptacji**. **M3-G01 zamknięta** dla akademickiego v0.4.
+N01–N03 pozostają przed M4; pozostałe M20-N2/M21-NFR-01 i pollingowe run-log/command-ledger
+ograniczenia M21-OPS-01 nie uzyskują globalnej kwalifikacji terenowej. Ich lokalne
+limity są opisane w instrukcji operacyjnej. Niezależne review jest osobnym krokiem.
+
+Końcowa poprawka shutdown wiąże oba długie RPC z ApplicationStopping; realny SIGTERM
+z otwartym gRPC kończy się kodem0. Uzgodniony lokalny soak1804,75s przetworzył7004ACK
+bez błędów/utraty faktów i180 próbekHTTP PASS; rozpoczął się przed tą ostatnią zmianą
+wyłącznie w ścieżce shutdown, sprawdzoną osobno. Nie opisuje się go jako pełnego soak
+identycznego końcowego binary. M3.1: IMPLEMENTED — READY FOR INDEPENDENT REVIEW.
+M3.2: IMPLEMENTED — READY FOR INDEPENDENT REVIEW w zaakceptowanym akademickim
+zakresie v0.4. Zmiana werdyktu wynika z decyzji użytkownika o zakresie i istniejących
+dowodów, bez nowego wykonania testów. Nie stanowi niezależnej akceptacji.
+
+Po niezależnym review kandydata `2fb51e9a…` oba milestone'y otrzymały **CHANGES REQUIRED**
+(IR-M31-01/02, IR-M32-01). Celowane poprawki obejmują resume/expiry klienta, widoczność
+parkingów na SSE cache miss oraz pomijanie potwierdzonych LIVE przed age check i po await.
+Weryfikacja wykonawcy:7 testów klienta,6 Agenta,6 API i26 assertions z realnym
+Kestrelem/PostGIS/mTLS PASS. **M3.1 i M3.2: FIXED — READY FOR INDEPENDENT RECHECK**;
+historyczny werdykt review pozostaje CHANGES REQUIRED do niezależnego recheck.
+M3-G01 pozostaje RESOLVED, akademickie kryteria nie zostały zmienione.

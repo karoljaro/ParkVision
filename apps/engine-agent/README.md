@@ -205,3 +205,18 @@ Logs contain fixed reason codes/parking IDs, never raw source, certificate keys,
 Engine stderr or RTSP credentials. Process exit and queue/spool are inspectable
 from private state and the service journal. Full OTel/operations, certificate
 rotation/revocation drills and WAN/field capacity remain M3.2 gates.
+
+## M3 operational additions
+
+The independent v0.4.0 Agent gains a private `state/diagnostics.json` measurement
+and `--status` reader, with process/parking/camera/source/spool/ACK/disk diagnostics.
+It contains no source bytes or credentials and is never a clock proof. The receipt
+watermark prevents a stale pre-ACK pending query from resending an already removed
+row; reconnect clears it and still uses the durable SQLite checkpoint.
+
+Offline archive-first quarantine maintenance:
+`python -m parkvision_agent.maintenance --config /private/agent.json --archive-directory /private-archive/agent`.
+Stop the Agent first; confirmed withdrawals and absence of local authority are
+required. The complete fsynced/hash-verified SQLite archive precedes retirement.
+Command identities, observation markers, checkpoints and run artifacts remain.
+[Full operations, quotas, PKI rotation and recovery](../../docs/operations/PUBLIC-AVAILABILITY.md).

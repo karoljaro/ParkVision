@@ -354,3 +354,38 @@ pozostają M2.2/M3.2 zgodnie z N2/N3.
 ### M2.2 / M2.3 — powiązanie z implementacją
 
 Wykonawczy kandydat w `apps/api/Modules/EngineIntegration` realizuje powyższy kontrakt bez zmiany zaakceptowanego Protobuf ani źródeł Engine/Agenta. `StrictWire` zachowuje wejściowe bajty przed parserem last-wins; fingerprint dotyczy exact envelope. `IntegrationStore` i migracja współdzielą transakcyjne authority/inbox/current/facts/outbox oraz trwały ledger withdrawal. Wersja transportu 1 nie negocjuje dodatkowych nieznanych pól. Implementacja historii jest w `Modules/OccupancyHistory`; wymagania kwalifikacji pozostają nadrzędne. [Profil operacyjny](../operations/ENGINE-INGEST.md) opisuje parametry i zakres niezależnego review.
+
+## M3.1 — wykonany profil pełnych zastąpień (12 grudnia 2026)
+
+Wykonany runtime OpenAPI jest nadrzędnym opisem obecnych DTO:
+`contracts/public/v1/openapi.json`. Sekcje6–7 opisują także opcjonalne delty; obecny
+minimalny profil emituje pełne `snapshot` (≤8MiB), `heartbeat`, `map_changed` i
+`reset`, bez `availability_changed`. JSON `data` tych zdarzeń ma wygenerowane typy
+`AvailabilitySnapshot`, `AvailabilityHeartbeat`, `AvailabilityReset`; map_changed
+używa reset payload. Nagłówek Last-Event-ID jest opisany w wykonywanym OpenAPI.
+
+Snapshot zawiera także audience, configuration_revision, map_url, area/level/sector
+przy slocie i podsumowania poziomów/obszarów. Istniejące DTO parkingu ma podsumowanie
+availability. SSE sekwencjonuje trwałe pełne zastąpienia; może scalać kilka przyjętych
+publikacji do jednego aktualnego zastąpienia. Historia biznesowa nadal zachowuje
+wszystkie zaakceptowane fakty. Replay pełnych zastąpień sprawdza aktualny kontekst,
+stan i oryginalne terminy; nie odtwarza dawnego FREE ponad nowszym zajęciem lub
+withdrawal. Brak bezpiecznej podstawy daje reset/GET, bez obietnicy exactly-once.
+
+Publiczny stream epoch jest odrębnym losowym ID, nie prywatnym backend_instance ani
+installation_epoch. Cursor jest chroniony Data Protection i związany z parkingiem,
+audience, epoch i wersją projekcji. Wykonany replay zachowuje15min lub1024 wiersze lub
+32MiB/parking. Resume floor i usuwany prefiks zmieniają się atomowo. Po kompakcji
+base event cursora może już wymagać pełnego GET. Opóźniony GET nie nadpisuje cache
+SSE: cache ma jednego właściciela, worker projekcji, a nowszy cursor GET oczekuje
+na ograniczony handoff do subskrypcji. Każdy parking ma osobną pętlę odświeżania.
+
+GET odczytuje spójny MVCC stan niezależnie od workera i ponownie filtruje czas przy
+serializacji. SSE ponownie sprawdza najnowszy kontekst oraz deadline **po** czekaniu
+na limit writerów, bezpośrednio przed serializacją. Wymogi klienta z ADR015, w tym
+RTT/niepewność czasu, exclusive deadline i czyszczenie stanu po background, pozostają
+obowiązkowe. Controlled replay nie jest przeliczany na świeży host_utc estimate.
+
+[Uruchomienie, limity, health/diagnostyka, checkpointy i recovery](../operations/PUBLIC-AVAILABILITY.md).
+M3 nie dodaje operator approval, Identity, publicznej analityki ani nowego writera
+konfiguracji. Historyczne N01–N03 pozostają bramką przyszłych workflow M4.

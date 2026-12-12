@@ -765,3 +765,28 @@ bramki field/WAN/clock/revoke/backend-validator pozostają osobne.
 `Modules/OccupancyHistory` przetwarza ograniczone okna 5-minutowe, z per-timeline cursor, dirty markers i MVCC high-water. Przedziały dzielą wspólny kontekst; identyczne odnowienia nie zwiększają liczby stanów. Permanentne wymiary obejmują membership/map/config i archiwalne reguły strefy czasowej. Live/unassigned tworzą fizyczną oś UTC, pozostałe klasy osobne, ograniczone czasem źródła zbiory per run. Obserwacje i inferred estimates zachowują oddzielne sumy; gap/stale/unknown nie dają kwalifikowanej dostępności. Terminalny fence ogranicza również dowody o nieznacznie przyszłym czasie źródła.
 
 Wybrana polityka: 72h szczegółów + 24h grace, zaokrąglone do pełnych dni UTC (konfigurowalna, minimum 48h szczegółów). Przed seal/detach/drop wymagane są sprawdzone źródła z odrębnej odtworzonej bazy, niezależna reprodukcja wszystkich wymaganych okien, zgodny manifest agregatów, checkpoint i brak dirty scope. Korekta po seal może otworzyć zachowane źródła i unieważnia stary proof; po utracie szczegółów pozostaje jawnie unresolved. Domyślnie cleanup jest wyłączony. [Instrukcja uruchomienia, limity i recovery](../operations/ENGINE-INGEST.md).
+
+## M3 — wykonana projekcja publiczna i operacje
+
+`Modules/Availability` jest publiczną granicą DTO nad istniejącym katalogiem i
+EngineIntegration; nie klasyfikuje obrazu. Osobna ograniczona pula PostgreSQL
+materializuje pełne publiczne snapshoty i konsumencki checkpoint istniejącego
+transactional outbox. GET i worker stosują spójny MVCC odczyt map/config/membership
+oraz aktualnej authority/evidence. Backend może wyłącznie ograniczyć kwalifikację.
+SSE korzysta z trwałego replay, jednego znacznika wake-up/subskrypcję i współdzielonej
+projekcji, z osobną pętlą na parking. Wolny klient nie utrzymuje transakcji ani
+kolejki dokumentów ingestu/historii. Publiczny epoch jest niezależny od wewnętrznych
+ID integracji. Szczegóły: [wykonany profil](KONTRAKTY.md#m31--wykonany-profil-pełnych-zastąpień-12-grudnia-2026).
+
+Wcześniejsze projektowe `stream_state` / `availability_changes` mają wykonane nazwy
+`engine_integration.availability_streams` / `availability_changes`. Surowy outbox
+jest konsumowany po checkpoint, a kontekst potrzebny korektom pozostaje w
+kompaktowym rejestrze. Retencja SSE nie zastępuje niezależnej historii v2 i jej
+restore-gated cleanup. Publikacje/fakty/authority pozostają własnością
+EngineIntegration, agregaty i proof2 własnością OccupancyHistory.
+
+`Modules/Operations` zapewnia prywatny listener diagnostyczny, rzeczywiste metryki
+procesu/DB/workerów/SSE i standardowe Meter/ActivitySource/JSON log scopes. Agent
+zapisuje prywatną świeżą diagnostykę bez serwera przychodzącego i archiwizuje
+potwierdzoną kwarantannę spool przed usunięciem. Nie dodano infrastruktury monitoringu,
+brokera, HA, UI ani nowego IAM. [Praktyczne operacje i granice](../operations/PUBLIC-AVAILABILITY.md).
