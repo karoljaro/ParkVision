@@ -1,4 +1,8 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using ParkVision.Api.Modules.EngineIntegration;
+using ParkVision.Api.Modules.OccupancyHistory;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 using ParkVision.Api.Contracts;
@@ -31,7 +35,10 @@ public static class MapImporter
         }
         // Prebuild both projections and enforce limits before any database mutation.
         var projections = map.Parkings.ToDictionary(p => p.Id, p => Project(map, p.Id, plan, sha));
-        var now = DateTime.UtcNow; var revisions = new Dictionary<string, int>(StringComparer.Ordinal); var parkings = new Dictionary<string, Parking>(StringComparer.Ordinal);
+        var wall = DateTime.UtcNow; var now = new DateTime(wall.Ticks / 10 * 10, DateTimeKind.Utc);
+        var integration = new IntegrationTransaction((NpgsqlConnection)db.Database.GetDbConnection(), (NpgsqlTransaction)tx.GetDbTransaction());
+        var historyActive = await CatalogHistory.Prepare(integration, map.Parkings.Select(p => p.Id).ToArray(), now, ct);
+        var revisions = new Dictionary<string, int>(StringComparer.Ordinal); var parkings = new Dictionary<string, Parking>(StringComparer.Ordinal);
         foreach (var p in map.Parkings)
         {
             var parking = await db.Parkings.SingleOrDefaultAsync(x => x.Id == p.Id, ct);
@@ -72,7 +79,9 @@ public static class MapImporter
         foreach (var p in map.Parkings) { var (bytes, hash, geo) = projections[p.Id]; db.Projections.Add(new MapProjection { MapId = map.Id, Revision = map.Revision, ParkingId = p.Id, Audience = plan.Audience, RepresentationVersion = 1, RepresentationSha256 = hash, Bytes = bytes, GeoJsonBytes = geo }); }
         await db.SaveChangesAsync(ct);
         foreach (var p in map.Parkings) { var setting = plan.Parkings.Single(x => x.ParkingId == p.Id); var parking = parkings[p.Id]; parking.Name = p.Name; parking.TimeZone = setting.TimeZone; parking.Address = setting.Address; parking.Location = setting.Location is { } l ? new Point(l.Longitude, l.Latitude) { SRID = 4326 } : null; parking.Published = setting.Published; parking.Audience = plan.Audience; parking.MapId = map.Id; parking.MapRevision = map.Revision; parking.ConfigurationRevision = revisions[p.Id]; }
-        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return "imported";
+        await db.SaveChangesAsync(ct);
+        if (historyActive) await CatalogHistory.Sync(integration, map.Parkings.Select(p => p.Id).ToArray(), ct);
+        await tx.CommitAsync(ct); return "imported";
     }
     static (byte[], string, byte[]?) Project(SourceMap m, string pid, ImportPlan plan, string sha)
     {

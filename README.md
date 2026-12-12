@@ -75,7 +75,7 @@ Engine v0.3.3 przygotowuje source v2 z atomową tożsamością publikacji; [ADR0
 
 [ADR018](docs/architecture/adr/018-grpc-integration.md) projektuje wychodzący gRPC/mTLS Agenta, dwukierunkowe publikacje i ACK po COMMIT, bez FastAPI/brokera. [Kontrakt Protobuf](contracts/engine-grpc/v1/integration.proto) jest niezależny od source v2 i publicznego REST/SSE. [PoC i odtworzenie testów](experiments/m20-grpc/README.md) obejmują Python3.15.2 i ASP.NET Core11 lokalnie oraz w Podmanie. To laboratorium kompatybilności, nie wdrożony Agent/ingest. [Plan M2.1–M3.2](docs/architecture/ROADMAP.md) wymaga osobnego zlecenia; projekt historii wycofuje90 dni szczegółów na rzecz krótkiej historii i weryfikowanych trwałych podsumowań. M2.0 zostało zaakceptowane z nieblokującymi ograniczeniami; IR-M20-01 zamknięto niezależnie. Nowa implementacja M2.1 wymaga osobnego review.
 
-## M2.1 — Engine Agent (kandydat do niezależnego review)
+## M2.1 — Engine Agent (zaakceptowany baseline)
 
 [Odrębny Agent](apps/engine-agent/README.md) nadzoruje niezmieniony Engine0.3.3,
 waliduje source v2, utrwala exact envelope/spool i inicjuje gRPC/mTLS publication
@@ -84,3 +84,9 @@ AgentControl i korelację heartbeat. Backend produkcyjny ingest nadal należy do
 M2.2; harness testowy nie jest dowodem durable ACK produkcyjnej bazy. Instrukcje
 instalacji, systemd, kontenera i ograniczeń są w README Agenta. Nie oznacza to
 akceptacji terenowej, live ani wdrożenia całego Package2.
+
+## M2.2 / M2.3 — backend ingest i historia (kandydat do review)
+
+Produkcyjne `PublicationIngest` i `AgentControl` działają w istniejącym monolicie, na osobnym listenerze gRPC/mTLS, z prywatną rolą PostgreSQL i ACK po trwałym COMMIT. Wdrożono authority/epoch/lease/fencing, dokładny walidator source v2, withdrawal, historię przedziałową, trwałe agregaty godzinowe/dobowe i retencję blokowaną do czasu niezależnego odtworzenia backupu. Aktualne instrukcje: [ingest i historia](docs/operations/ENGINE-INGEST.md), [nakładka istniejącego Podmana](deploy/compose/compose.integration.yaml). Domyślne szczegóły: 72h + 24h grace, całe partycje UTC; cleanup jest domyślnie wyłączony.
+
+Baseline zaakceptowanego M2.1: `dcf3955`; Engine i Agent pozostają bez zmian. Kandydat M2.2/M2.3 wymaga niezależnego review. Lokalny test obu jednostek jest demonstracją integracji, nie akceptacją terenową ani produkcyjnym pomiarem pojemności. Publiczne API dostępności/SSE pozostaje M3.1.

@@ -757,3 +757,11 @@ usługi infrastrukturalnej. [Dokładna semantyka](KONTRAKTY.md#m21--wykonawczy-p
 i [uruchomienie/ograniczenia](../../apps/engine-agent/README.md).
 M2.1 jest kandydatem do niezależnego review; produkcyjny ingest M2.2 i wcześniejsze
 bramki field/WAN/clock/revoke/backend-validator pozostają osobne.
+
+## M2.2 / M2.3 — wykonany kandydat
+
+`Modules/EngineIntegration` wiąże oba istniejące RPC z monolitem ASP.NET Core. Jeden proces posiada advisory lock ingress; transakcja utrzymuje installation/enrollment locks, authority `FOR UPDATE`, następnie sprawdza aktualny grant/piny. Inbox, pełna projekcja, fakty, outbox i checkpoint zatwierdzają się razem z `synchronous_commit=on`. Withdrawal, transfer, revoke, startup i istniejący importer konfiguracji stosują ten sam fence. Runtime ma osobną pulę dla safety operacji i nie może modyfikować katalogu. Zewnętrzny installation_epoch jest wymagany także po restore.
+
+`Modules/OccupancyHistory` przetwarza ograniczone okna 5-minutowe, z per-timeline cursor, dirty markers i MVCC high-water. Przedziały dzielą wspólny kontekst; identyczne odnowienia nie zwiększają liczby stanów. Permanentne wymiary obejmują membership/map/config i archiwalne reguły strefy czasowej. Live/unassigned tworzą fizyczną oś UTC, pozostałe klasy osobne, ograniczone czasem źródła zbiory per run. Obserwacje i inferred estimates zachowują oddzielne sumy; gap/stale/unknown nie dają kwalifikowanej dostępności. Terminalny fence ogranicza również dowody o nieznacznie przyszłym czasie źródła.
+
+Wybrana polityka: 72h szczegółów + 24h grace, zaokrąglone do pełnych dni UTC (konfigurowalna, minimum 48h szczegółów). Przed seal/detach/drop wymagane są sprawdzone źródła z odrębnej odtworzonej bazy, niezależna reprodukcja wszystkich wymaganych okien, zgodny manifest agregatów, checkpoint i brak dirty scope. Korekta po seal może otworzyć zachowane źródła i unieważnia stary proof; po utracie szczegółów pozostaje jawnie unresolved. Domyślnie cleanup jest wyłączony. [Instrukcja uruchomienia, limity i recovery](../operations/ENGINE-INGEST.md).

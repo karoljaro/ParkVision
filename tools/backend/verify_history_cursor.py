@@ -1,0 +1,16 @@
+"""Out-of-order dirty windows and incremental coverage cursor, real PostgreSQL."""
+import argparse,json,os,subprocess,uuid
+from pathlib import Path
+ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--work',type=Path,required=True);ap.add_argument('--disposable-database',required=True);ap.add_argument('--container',required=True);a=ap.parse_args();R=Path(__file__).resolve().parents[2]
+def sql(q):return subprocess.check_output(['podman','exec',a.container,'psql','-XAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',a.disposable_database,'-c',q],text=True).strip()
+def quote(s):return "'"+s.replace("'","''")+"'"
+c=json.loads(sql("SELECT context::text FROM engine_integration.history_facts WHERE context->>'source_class'='demonstration' AND context->>'clock_domain'='controlled_replay' LIMIT 1"));c['run_id']=uuid.uuid4().hex;parking=c['parking_id'];base=int(sql(f'SELECT history_sequence FROM engine_integration.authority WHERE parking_id={quote(parking)}'))
+rows=[dict(slot_id=s['slot_id'],state='unknown',deadline=None,camera_id=s['authority_camera_id'],quality='observed',estimate_state=None,estimate_deadline=None,estimate_status=None) for s in c['policy']['slots']]
+for n,t in enumerate(['2001-01-01T00:00:00Z','2001-01-01T00:10:01Z'],1):sql(f"INSERT INTO engine_integration.history_facts(parking_id,sequence,event_id,recorded_at,effective_at,kind,context,rows) VALUES({quote(parking)},{base+n},{quote(str(uuid.uuid4()))},clock_timestamp(),{quote(t)},'observation',{quote(json.dumps(c))}::jsonb,{quote(json.dumps(rows))}::jsonb)")
+sql(f"INSERT INTO engine_integration.history_timelines(parking_id,timeline,clock_domain,first_effective,last_effective,dataset,closed) VALUES({quote(parking)},{quote(c['run_id'])},'controlled_replay','2001-01-01T00:00:00Z','2001-01-01T00:10:01Z',true,true); UPDATE engine_integration.authority SET history_sequence={base+2} WHERE parking_id={quote(parking)}; INSERT INTO engine_integration.history_dirty(parking_id,window_start,requested_sequence) VALUES({quote(parking)},'2001-01-01T00:10:00Z',{base+2}) ON CONFLICT DO NOTHING")
+def aggregate():subprocess.run(['dotnet',str(R/'apps/api/bin/Release/net11.0/ParkVision.Api.dll'),'--history-admin','aggregate'],cwd=R,env=os.environ,check=True,stdout=subprocess.DEVNULL)
+def duration():return sql(f"SELECT configured_us,coverage_us,unknown_us FROM engine_integration.history_summaries s JOIN engine_integration.history_dimensions d USING(parking_id,dimension) WHERE s.parking_id={quote(parking)} AND d.replay_run={quote(c['run_id'])} AND s.bucket_kind='parking_hour' AND s.quality='observed'")
+aggregate();expected=f'{len(rows)*601000000}|0|{len(rows)*601000000}';assert duration()==expected,(duration(),expected)
+assert sql(f"SELECT aggregate_until>='2001-01-01T00:10:01Z' FROM engine_integration.history_timelines WHERE parking_id={quote(parking)} AND timeline={quote(c['run_id'])}")=='t'
+aggregate();assert duration()==expected
+result=dict(checks=['missing_intermediate_windows_recovered','out_of_order_dirty_cannot_skip_cursor','restart_idempotent_no_invented_coverage'],passed=3,run_id=c['run_id'],configured_us=len(rows)*601000000);(a.work/'cursor-result.json').write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))

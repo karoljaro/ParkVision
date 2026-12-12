@@ -350,3 +350,7 @@ prywatna kwarantanna; nie są przepinane do nowej authority. Limity, fail-closed
 profile, clock attestation i brak automatycznego kasowania dowodów opisano w
 README Agenta. Pilotaż/WAN, revoke/rotation i pełny wire/source validator backendu
 pozostają M2.2/M3.2 zgodnie z N2/N3.
+
+### M2.2 / M2.3 — powiązanie z implementacją
+
+Wykonawczy kandydat w `apps/api/Modules/EngineIntegration` realizuje powyższy kontrakt bez zmiany zaakceptowanego Protobuf ani źródeł Engine/Agenta. `StrictWire` zachowuje wejściowe bajty przed parserem last-wins; fingerprint dotyczy exact envelope. `IntegrationStore` i migracja współdzielą transakcyjne authority/inbox/current/facts/outbox oraz trwały ledger withdrawal. Wersja transportu 1 nie negocjuje dodatkowych nieznanych pól. Implementacja historii jest w `Modules/OccupancyHistory`; wymagania kwalifikacji pozostają nadrzędne. [Profil operacyjny](../operations/ENGINE-INGEST.md) opisuje parametry i zakres niezależnego review.

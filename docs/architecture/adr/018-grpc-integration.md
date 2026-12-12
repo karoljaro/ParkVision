@@ -50,3 +50,7 @@ backend nie aktywuje tej wersji klienta. [Semantyka i wymagany przyszły COMMIT]
 Test harness sprawdza realny mTLS/strumienie i symulowane authority/ACK, nie
 produkcję M2.2. Generowanie obu języków/API build i osobne testy semantyczne nadal
 są obowiązkowe obok descriptor gate.
+
+## Stan implementacji M2.2 / M2.3 (kandydat)
+
+Produkcyjny adapter obu RPC działa w istniejącym API (`Modules/EngineIntegration`), z osobnym listenerem mTLS i transakcyjnym PostgreSQL. `Modules/OccupancyHistory` realizuje mieszany wariant: krótkie fakty, ograniczone okna/przedziały, trwałe sumy godzinowe/dobowe, niezależna reprodukcja przed cleanup. Wybrany domyślny profil szczegółów to72h +24h grace z pełnymi granicami partycji UTC; pozostaje konfigurowalny. To wynik implementacji i lokalnej weryfikacji, nie zmiana wcześniejszej decyzji ani automatyczna akceptacja pojemności. [Uruchomienie i recovery](../../operations/ENGINE-INGEST.md).

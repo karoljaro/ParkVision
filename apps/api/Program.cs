@@ -5,6 +5,7 @@ using ParkVision.Api.Infrastructure;
 using ParkVision.Api.Modules.Catalog;
 using Microsoft.AspNetCore.DataProtection;
 using Npgsql;
+using ParkVision.Api.Modules.EngineIntegration;
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => { o.Limits.MaxRequestLineSize = 16 * 1024; o.Limits.MaxRequestBodySize = 6 * 1024 * 1024; });
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
@@ -20,7 +21,11 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = context =>
 builder.Services.AddSingleton(sp => { var audience = sp.GetRequiredService<IConfiguration>()["Catalog:Audience"] ?? "live"; return audience is "live" or "demonstration" ? new CatalogOptions(audience) : throw new InvalidOperationException("Unknown catalog audience."); });
 var protection = builder.Services.AddDataProtection().SetApplicationName("ParkVision.Catalog.v1");
 if (builder.Configuration["Catalog:DataProtectionPath"] is { } keyPath) protection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+if (builder.Configuration["integration-admin"] is { } adminAction) { await IntegrationAdministration.Run(builder.Configuration, adminAction, CancellationToken.None); return; }
+if (builder.Configuration["history-admin"] is { } historyAction) { await ParkVision.Api.Modules.OccupancyHistory.HistoryAdministration.Run(builder.Configuration, historyAction, CancellationToken.None); return; }
+var integrationEnabled = builder.AddEngineIntegration();
 var app = builder.Build();
+if (integrationEnabled) app.MapEngineIntegration();
 app.UseExceptionHandler();
 // Binding failures can return 400 before the endpoint handler executes.
 app.UseStatusCodePages(async context =>

@@ -1,0 +1,23 @@
+# podman compose -f compose.yaml -f compose.integration.yaml up -d api
+# Provision migrations, roles, epoch, catalog and enrollment before enabling ingress.
+services:
+  api:
+    image: localhost/parkvision-local-api:0.4-m22-m23
+    environment:
+      Integration__Enabled: "true"
+      Integration__InstallationEpoch: ${PARKVISION_INSTALLATION_EPOCH:?external installation epoch required}
+      Integration__Certificate: /run/parkvision-tls/server.crt
+      Integration__PrivateKey: /run/parkvision-tls/server.key
+      Integration__ClientCA: /run/parkvision-tls/client-ca.crt
+      Integration__ClockProof: /run/parkvision-clock/proof.json
+      ConnectionStrings__Integration: "Host=db;Database=parkvision;Username=parkvision_ingest;Password=${PARKVISION_INGEST_PASSWORD:?private runtime password required}"
+      History__DetailHours: ${PARKVISION_HISTORY_DETAIL_HOURS:-72}
+      History__LateGraceHours: ${PARKVISION_HISTORY_GRACE_HOURS:-24}
+      History__IntervalSeconds: "10"
+      History__CleanupEnabled: "false"
+    ports: ["127.0.0.1:${PARKVISION_INGEST_PORT:-7443}:7443"]
+    volumes:
+      - ${PARKVISION_TLS_DIRECTORY:?readable PEM directory required}:/run/parkvision-tls:ro,Z
+      - ${PARKVISION_CLOCK_DIRECTORY:?externally maintained clock proof directory required}:/run/parkvision-clock:ro,Z
+  migrate:
+    image: localhost/parkvision-local-api:0.4-m22-m23

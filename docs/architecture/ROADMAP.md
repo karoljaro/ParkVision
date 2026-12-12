@@ -79,3 +79,13 @@ nie jest niezależną akceptacją. Produkcyjny backend M2.2 nie został rozpocz�
 M20-N1: osobne manifesty/mapy przygotowane przed rzeczywistymi przebiegami Engine;
 bez dzielenia snapshotów, demonstration bez kwalifikacji live. N2 i N3 zachowują
 wcześniejsze bramki pojemności, backend validator i typed config/routing.
+
+### Status kandydata M2.2 / M2.3 (11 grudnia 2026)
+
+Wspólne zlecenie obejmuje obydwa milestone'y bez pośredniego etapu projektowego. Implementacja jest w `Modules/EngineIntegration` i `Modules/OccupancyHistory` istniejącego API; migracja `20261211192000_EngineIntegration`, osobne role ingest/history, opcjonalna nakładka istniejącego compose. M2.1 wydzielono na wyraźne polecenie użytkownika w `dcf3955`, zgodnym z zaakceptowanym manifestem 470 plików.
+
+Wykonano prawdziwy przepływ Engine/Agent→gRPC/mTLS→PostgreSQL dla obu jednostek, regresje trwałości, authority/withdrawal, restart/epoch/restore, historii/korekt/retencji oraz krótkie pomiary z workerem i bez. Kryteria powyżej pozostają podstawą niezależnego review; implementacja nie oznacza niezależnej akceptacji. Wykonawcze dowody i werdykty są w zewnętrznym raporcie M2.2/M2.3. [Konfiguracja i limity](../operations/ENGINE-INGEST.md). WAN, soak, operacyjne DR i rotacja certyfikatów pozostają M3.2.
+
+### Poprawki po niezależnym review M2.3 (12 grudnia 2026)
+
+Review kandydata 503 plików: M2.2 APPROVED WITH NON-BLOCKING FINDINGS, M2.3 CHANGES REQUIRED (IR-M23-01–05). Nowa migracja HistoryRepair i poprawki obejmują kompletność permanent summaries, trwałe podzakresy/fair queue, terminalny fence we wszystkich dalszych oknach oraz korekty rolą maintenance i po DETACH. Nowy kandydat wymaga celowanego niezależnego recheck; wcześniejszy werdykt nie jest automatycznie podniesiony. Wymagania M2.2/M2.3 i granice M3 pozostają bez zmian.

@@ -14,3 +14,5 @@
 - Nie delegować pracy agentom automatycznie. Sprawdzenia krytyczne obejmują kontrakt, prywatność, bazę i spójność historycznej rewizji, z rozróżnieniem verified/partial/unverified.
 
 - Nowe zlecenie z 11 grudnia 2026 autoryzuje M2.1 Engine Agent oraz minimalne rozszerzenie withdrawal i jego testy. Poprzednie ograniczenie M0/M1 nie blokuje tego zlecenia. M2.2/produkcja ingest, dalsze milestone'y i zmiany zaakceptowanego Engine pozostają poza zakresem. Kandydat Agenta: `apps/engine-agent`; niezależna akceptacja w osobnej sesji.
+
+- Zlecenie z 11 grudnia 2026 autoryzuje M2.2 i M2.3 razem: produkcyjny ingest w monolicie, historia/agregacja/retencja i ich testy. Poprzednie ograniczenia etapów nie blokują tego zakresu. Bez stagingu, commitów i push. Baseline M2.1 to manifest 05c2e591164611027f607073bf7326e81e15c0d1529a3fcaa380ea108a69e230 zacommitowany odrębnie na wyraźne polecenie użytkownika jako dcf3955. Nowe zmiany M2.2/M2.3 pozostają bez stagingu i commitów.

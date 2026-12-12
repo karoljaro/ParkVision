@@ -7,3 +7,6 @@
 !apps/api/**
 apps/api/bin
 apps/api/obj
+!contracts/
+!contracts/engine-grpc/
+!contracts/engine-grpc/**

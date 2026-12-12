@@ -5,6 +5,5 @@
 <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="All" />
 <PackageReference Include="Google.Protobuf" Version="3.37.0" />
 <ProjectReference Include="../../../apps/api/ParkVision.Api.csproj" />
-<Protobuf Include="../../../contracts/engine-grpc/v1/integration.proto" ProtoRoot="../../../contracts/engine-grpc/v1" GrpcServices="None" />
 <Protobuf Include="../probe.proto" AdditionalImportDirs="../../../contracts/engine-grpc/v1" GrpcServices="Server" />
 </ItemGroup></Project>
