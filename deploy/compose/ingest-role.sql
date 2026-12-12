@@ -19,3 +19,9 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON engine_integration.history_work,engine_inte
 GRANT UPDATE(result_wire) ON engine_integration.control_commands TO parkvision_ingest;
 GRANT EXECUTE ON FUNCTION engine_integration.ensure_partition(date) TO parkvision_ingest;
 REVOKE ALL ON SCHEMA engine_integration FROM parkvision_public;
+
+-- M3 public projection/replay, no new catalog writer privileges.
+GRANT SELECT ON public.areas TO parkvision_ingest;
+GRANT INSERT,UPDATE,DELETE ON engine_integration.availability_streams,engine_integration.availability_changes TO parkvision_ingest;
+GRANT INSERT ON engine_integration.outbox_contexts,engine_integration.outbox_context_index TO parkvision_ingest;
+GRANT DELETE ON engine_integration.outbox TO parkvision_ingest;

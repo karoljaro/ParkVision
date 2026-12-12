@@ -26,5 +26,6 @@ public class FoundationTests
         Assert.True((await client.GetAsync("/health/live")).IsSuccessStatusCode);
         Assert.True((await client.GetAsync("/health/ready")).IsSuccessStatusCode);
         var json = await client.GetStringAsync("/openapi/v1.json"); Assert.Contains("3.1.", json);
+        Assert.Contains("AvailabilityReset",json);Assert.Contains("AvailabilityHeartbeat",json);Assert.Contains("Last-Event-ID",json);Assert.Contains("text/event-stream",json);
     }
 }

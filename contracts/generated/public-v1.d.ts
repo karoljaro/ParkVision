@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/health/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["availabilityReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parkings": {
         parameters: {
             query?: never;
@@ -68,6 +84,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parkings/{parkingId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parkings/{parkingId}/availability/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description SSE snapshot replacements, durable sequential replay, heartbeat, map_changed/reset. Last-Event-ID takes precedence over after. Reset closes stream; clear state and fetch snapshot. See docs/operations/PUBLIC-AVAILABILITY.md. */
+        get: operations["streamAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -104,6 +153,88 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AvailabilityCounts: {
+            /** Format: int32 */
+            free: number | string;
+            /** Format: int32 */
+            occupied: number | string;
+            /** Format: int32 */
+            unknown: number | string;
+            /** Format: int32 */
+            stale: number | string;
+        };
+        AvailabilityEstimate: {
+            /** @enum {string} */
+            state: "free" | "occupied";
+            /** @enum {string} */
+            status: "confirmed" | "held";
+            /** @constant */
+            trust_mode: "demonstration";
+            /** Format: date-time */
+            valid_until: string;
+            /** Format: int64 */
+            remaining_ttl_ms: number | string;
+        };
+        AvailabilityGroup: {
+            id: string;
+            counts: components["schemas"]["AvailabilityCounts"];
+        };
+        AvailabilityHeartbeat: {
+            /** Format: date-time */
+            server_time: string;
+        };
+        AvailabilityReset: {
+            /** Format: int32 */
+            schema_version: number | string;
+            parking_id: string;
+            reason: string;
+            snapshot_url: string;
+            oldest_cursor: null | string;
+        };
+        AvailabilitySlot: {
+            parking_id: string;
+            slot_id: string;
+            area_id: null | string;
+            level_id: null | string;
+            sector_id: null | string;
+            /** @enum {string} */
+            state: "free" | "occupied" | "unknown" | "stale";
+            qualified: boolean;
+            /** Format: date-time */
+            effective_at: null | string;
+            /** Format: date-time */
+            valid_until: null | string;
+            /** Format: int64 */
+            remaining_ttl_ms: number | string;
+            reason: null | string;
+            estimate: null | components["schemas"]["AvailabilityEstimate"];
+        };
+        AvailabilitySnapshot: {
+            /** Format: int32 */
+            schema_version: number | string;
+            parking_id: string;
+            /** @enum {string} */
+            audience: "live" | "demonstration";
+            map: null | components["schemas"]["MapRef"];
+            /** Format: int32 */
+            configuration_revision: null | number | string;
+            map_url: null | string;
+            stream: components["schemas"]["AvailabilityStream"];
+            /** Format: date-time */
+            server_time: string;
+            /** @enum {string} */
+            quality: "live_qualified" | "demonstration" | "unavailable";
+            coverage: components["schemas"]["Coverage"];
+            counts: components["schemas"]["AvailabilityCounts"];
+            levels: components["schemas"]["AvailabilityGroup"][];
+            areas: components["schemas"]["AvailabilityGroup"][];
+            slots: components["schemas"]["AvailabilitySlot"][];
+        };
+        AvailabilityStream: {
+            epoch: string;
+            sequence: string;
+            cursor: string;
+        };
         Coverage: {
             /** Format: int32 */
             total_slots: number | string;
@@ -146,8 +277,9 @@ export interface components {
             entrances: components["schemas"]["Entrance"][];
             resource_version: string;
             /** @enum {string} */
-            quality: "demonstration" | "unavailable";
+            quality: "demonstration" | "unavailable" | "live_qualified";
             map_url: null | string;
+            availability?: null | components["schemas"]["AvailabilityCounts"];
         };
         ParkingPage: {
             items: components["schemas"]["ParkingDto"][];
@@ -233,6 +365,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    availabilityReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthStatus"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     listParkings: {
         parameters: {
             query?: {
@@ -447,6 +608,141 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: {
+                map_revision?: number | string;
+                configuration_revision?: number | string;
+            };
+            header?: never;
+            path: {
+                /** @description Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015. */
+                parkingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilitySnapshot"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    streamAvailability: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: {
+                /** @description Opaque cursor; nonempty header overrides after. Invalid or foreign cursor emits reset and closes stream. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                /** @description Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015. */
+                parkingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["AvailabilitySnapshot"] | components["schemas"]["AvailabilityReset"] | components["schemas"]["AvailabilityHeartbeat"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

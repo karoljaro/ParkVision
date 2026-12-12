@@ -205,7 +205,7 @@ public sealed class HistoryProcessor(IntegrationDatabase db, IntegrationClock cl
     }
 }
 
-public sealed class HistoryWorker(HistoryProcessor processor, HistoryRetention retention, IConfiguration config, ILogger<HistoryWorker> logger) : BackgroundService
+public sealed class HistoryWorker(HistoryProcessor processor, HistoryRetention retention, IConfiguration config, ILogger<HistoryWorker> logger, Operations.OperationalState state) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -217,9 +217,10 @@ public sealed class HistoryWorker(HistoryProcessor processor, HistoryRetention r
                 await processor.EnsurePartitions(stoppingToken);
                 for (int n = 0; n < 4; n++) if (!await processor.ProcessOne(stoppingToken)) break;
                 if (config.GetValue<bool>("History:CleanupEnabled")) await retention.CleanupOne(stoppingToken);
+                state.Success("history");
             }
             catch (PostgresException e) when(e.SqlState=="40001"&&!stoppingToken.IsCancellationRequested){ logger.LogDebug("Occupancy history snapshot changed; retrying next pass"); }
-            catch (Exception e) when (!stoppingToken.IsCancellationRequested) { logger.LogError("Occupancy history pending: {Code}", e is InvalidDataException ? e.Message : e is PostgresException pg?pg.SqlState:e.GetType().Name); }
+            catch (Exception e) when (!stoppingToken.IsCancellationRequested) { state.Failure("history"); logger.LogError("Occupancy history pending: {Code}", e is InvalidDataException ? e.Message : e is PostgresException pg?pg.SqlState:e.GetType().Name); }
         }
     }
 }

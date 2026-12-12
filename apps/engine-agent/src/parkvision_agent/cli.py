@@ -20,10 +20,20 @@ def main():
         action="store_true",
         help="Validate deployment without starting processes or connecting",
     )
+    parser.add_argument("--status", action="store_true", help="Read private diagnostics without taking the running spool lock")
     args = parser.parse_args()
 
     async def run():
         config, units = await asyncio.to_thread(load, args.config)
+        if args.status:
+            from .files import read
+            import time
+            status = json.loads(read(Path(config["state"]) / "diagnostics.json", 131072))
+            age = time.time() - status["observed_at_unix"]
+            if not 0 <= age < 10:
+                raise ValueError("diagnostics_stale")
+            print(json.dumps(status))
+            return
         if args.check:
             print(
                 json.dumps(

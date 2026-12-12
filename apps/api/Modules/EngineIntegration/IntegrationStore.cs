@@ -180,6 +180,16 @@ public sealed class IntegrationStore(IntegrationDatabase db, IntegrationRuntime 
              ON CONFLICT(parking_id) DO UPDATE SET generation=EXCLUDED.generation,run_id=EXCLUDED.run_id,context=EXCLUDED.context,effective_at=EXCLUDED.effective_at,rows=EXCLUDED.rows,commit_sequence=EXCLUDED.commit_sequence;
             UPDATE engine_integration.authority SET run_id=@p4,status='active',last_index=@p5,last_effective=@p10,source_until=@p12,history_sequence=@p8,updated_at=@p13 WHERE parking_id=@p2
             """, ct, runtime.Epoch, e.AgentId, e.ParkingId, e.FencingGeneration, e.RunId, e.EventIndex, p.Fingerprint, p.Wire, sequence, Json(context), p.EffectiveAt, Json(currentRows), sourceUntil, now);
+        using(var document=JsonDocument.Parse(e.SnapshotUtf8.Memory))
+        {
+            var diagnostics=document.RootElement.GetProperty("cameras").EnumerateArray().Select(c=>new
+            {
+                camera_id=c.GetProperty("camera_id").GetString(),health=c.GetProperty("health").GetString(),trust_mode=c.GetProperty("trust_mode").GetString(),
+                queued_frames=c.GetProperty("queued_frames").GetInt32(),inflight_jobs=c.GetProperty("inflight_jobs").GetInt32(),
+                counts=c.GetProperty("counts"),latency_seconds=c.GetProperty("latency_seconds")
+            }).ToArray();
+            await tx.Execute("UPDATE engine_integration.current_state SET diagnostics=@p1::jsonb WHERE parking_id=@p0",ct,e.ParkingId,Json(diagnostics));
+        }
         // A terminal snapshot is all-unknown. Allow the real process to finish and
         // the Agent to issue correlated withdrawal, while prohibiting any new publication.
         if (e.SourceEvent.EventType == "runtime_stopped")

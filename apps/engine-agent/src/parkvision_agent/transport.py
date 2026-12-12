@@ -163,6 +163,8 @@ class Publication:
         self.deadline = 0
         self.call = None
         self.inflight = {}
+        self.received_run = None
+        self.received_index = -1
         self.write_lock = asyncio.Lock()
         self.heartbeat_sequence = 0
         self.run_id = ""
@@ -219,6 +221,8 @@ class Publication:
         if time.monotonic() >= self.deadline:
             raise SafetyError("grant_arrived_after_expiry")
         self.inflight.clear()
+        self.received_run = None
+        self.received_index = -1
         self.heartbeat_sent.clear()
         return g
 
@@ -280,12 +284,21 @@ class Publication:
                     # STALE/FENCED/CONFLICT/REJECTED retain all bytes. No local
                     # checkpoint is advanced. Recovery needs a fresh grant/run.
                     raise SafetyError("receipt_not_committed")
+                # Publish a bounded in-memory receipt watermark before the
+                # fsync await. send_pending may still hold a pre-ACK query result.
+                # This is not a durable checkpoint; open() clears it on reconnect.
+                if self.received_run != receipt.run_id:
+                    self.received_run, self.received_index = receipt.run_id, -1
+                self.received_index = max(self.received_index, receipt.event_index)
                 await asyncio.to_thread(
                     self.spool.ack, seq, digest, receipt.SerializeToString()
                 )
                 del self.inflight[key]
             else:
                 raise SafetyError("unexpected_backend_frame")
+
+    def _receipt_received(self, envelope):
+        return envelope.run_id == self.received_run and envelope.event_index <= self.received_index
 
     async def send_pending(self):
         while True:
@@ -298,6 +311,8 @@ class Publication:
             )
             for seq, wire, digest in rows:
                 e = await asyncio.to_thread(p.PublicationEnvelope.FromString, wire)
+                if self._receipt_received(e):
+                    continue
                 key = (e.run_id, e.event_index)
                 if key in self.inflight:
                     continue
@@ -310,7 +325,17 @@ class Publication:
                         if age < -uncertainty / 1000 or age + uncertainty / 1000 >= 5:
                             raise SafetyError("queued_live_source_expired")
 
-                    await asyncio.to_thread(check_age)
+                    try:
+                        await asyncio.to_thread(check_age)
+                    except SafetyError:
+                        # The validated receipt may arrive while validation is
+                        # off-thread. An acknowledged row no longer needs age or
+                        # activation checks, even if its cached source expired.
+                        if self._receipt_received(e):
+                            continue
+                        raise
+                    if self._receipt_received(e):
+                        continue
                 if (
                     e.installation_epoch != self.config["installation_epoch"]
                     or e.fencing_generation != self.grant.fencing_generation
@@ -327,6 +352,10 @@ class Publication:
                     break
                 if self.activation_guard is not None:
                     self.activation_guard()
+                # No await between this check and claiming the in-flight key.
+                # A stale query must not re-send a row removed by receive().
+                if self._receipt_received(e):
+                    continue
                 self.inflight[key] = (seq, wire, digest, time.monotonic())
                 await self.write(
                     p.AgentFrame(

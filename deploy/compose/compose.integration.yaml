@@ -2,9 +2,12 @@
 # Provision migrations, roles, epoch, catalog and enrollment before enabling ingress.
 services:
   api:
-    image: localhost/parkvision-local-api:0.4-m22-m23
+    image: localhost/parkvision-local-api:0.4-m3
     environment:
       Integration__Enabled: "true"
+      Operations__Port: "9091"
+      Operations__BindAddress: "0.0.0.0"
+      Availability__MaxClients: ${PARKVISION_SSE_CLIENTS:-2048}
       Integration__InstallationEpoch: ${PARKVISION_INSTALLATION_EPOCH:?external installation epoch required}
       Integration__Certificate: /run/parkvision-tls/server.crt
       Integration__PrivateKey: /run/parkvision-tls/server.key
@@ -15,9 +18,11 @@ services:
       History__LateGraceHours: ${PARKVISION_HISTORY_GRACE_HOURS:-24}
       History__IntervalSeconds: "10"
       History__CleanupEnabled: "false"
-    ports: ["127.0.0.1:${PARKVISION_INGEST_PORT:-7443}:7443"]
+    ports: ["127.0.0.1:${PARKVISION_INGEST_PORT:-7443}:7443", "127.0.0.1:${PARKVISION_OPERATIONS_PORT:-9191}:9091"]
     volumes:
       - ${PARKVISION_TLS_DIRECTORY:?readable PEM directory required}:/run/parkvision-tls:ro,Z
       - ${PARKVISION_CLOCK_DIRECTORY:?externally maintained clock proof directory required}:/run/parkvision-clock:ro,Z
   migrate:
-    image: localhost/parkvision-local-api:0.4-m22-m23
+    image: localhost/parkvision-local-api:0.4-m3
+    environment:
+      ConnectionStrings__IntegrationAdmin: "Host=db;Database=parkvision;Username=postgres;Password=${POSTGRES_PASSWORD}"

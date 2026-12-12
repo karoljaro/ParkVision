@@ -7,7 +7,7 @@ using ParkVision.Integration.V1;
 namespace ParkVision.Api.Modules.EngineIntegration;
 
 // Custom request marshallers retain exact bytes and reject duplicate fields before generated parsing.
-public sealed class IntegrationService(IntegrationStore store, IntegrationDatabase db, IntegrationClock clock, ILogger<IntegrationService> logger)
+public sealed class IntegrationService(IntegrationStore store, IntegrationDatabase db, IntegrationClock clock, ILogger<IntegrationService> logger, IHostApplicationLifetime lifetime)
 {
     static readonly SemaphoreSlim Streams = new(128, 128);
     static readonly SemaphoreSlim Validation = new(8, 8);
@@ -26,7 +26,8 @@ public sealed class IntegrationService(IntegrationStore store, IntegrationDataba
     }
     public async Task Publications(IAsyncStreamReader<Incoming<AgentFrame>> input, IServerStreamWriter<BackendFrame> output, ServerCallContext context)
     {
-        var ct = context.CancellationToken; var certificate = Certificate(context);
+        using var stopping=CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken,lifetime.ApplicationStopping);
+        var ct = stopping.Token; var certificate = Certificate(context);
         if (!await Streams.WaitAsync(0, ct)) throw StrictWire.Error(StatusCode.ResourceExhausted, "stream_limit");
         try
         {
@@ -34,8 +35,19 @@ public sealed class IntegrationService(IntegrationStore store, IntegrationDataba
             var opening = input.Current.Verified.Open;
             var grant = await MapErrors(() => store.Open(certificate, opening, ct));
             await output.WriteAsync(new BackendFrame { Grant = grant }, ct);
-            while (await input.MoveNext(ct))
+            var reading=input.MoveNext(ct);
+            while (true)
             {
+                // Also revoke an idle publication stream; waiting for its next
+                // frame must not retain a revoked/expired enrollment indefinitely.
+                while(!reading.IsCompleted)
+                {
+                    if(await Task.WhenAny(reading,Task.Delay(1000,ct))==reading)break;
+                    ct.ThrowIfCancellationRequested();
+                    await using var tx=await db.Begin(ct);
+                    await store.Authenticate(tx,certificate,opening.AgentId,ct);
+                }
+                if(!await reading)break;
                 var frame = input.Current.Verified;
                 if (frame.BodyCase == AgentFrame.BodyOneofCase.Heartbeat)
                     await output.WriteAsync(new BackendFrame { Lease = await MapErrors(() => store.Heartbeat(certificate, opening.AgentId, opening.ParkingId, grant, frame.Heartbeat, ct)) }, ct);
@@ -44,6 +56,8 @@ public sealed class IntegrationService(IntegrationStore store, IntegrationDataba
                     using var budget=PublicationBudget.Acquire(opening.ParkingId,frame.Publication.EnvelopeWire.Length);
                     if (!await Validation.WaitAsync(0, ct)) throw StrictWire.Error(StatusCode.ResourceExhausted, "validation_busy");
                     Receipt receipt;
+                    using var activity=Operations.OperationalState.Tracing.StartActivity("ingest.publication");
+                    var started=System.Diagnostics.Stopwatch.GetTimestamp();
                     try
                     {
                         receipt = await MapErrors(async () =>
@@ -55,9 +69,11 @@ public sealed class IntegrationService(IntegrationStore store, IntegrationDataba
                     }
                     finally { Validation.Release(); }
                     if (receipt.Disposition is not (Disposition.Accepted or Disposition.Duplicate)) logger.LogWarning("Publication {Disposition}: {Code}", receipt.Disposition, receipt.Code);
+                    IntegrationMetrics.Record(receipt.Disposition.ToString(),System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                     await output.WriteAsync(new BackendFrame { Receipt = receipt }, ct);
                 }
                 else throw StrictWire.Error(StatusCode.InvalidArgument, "unexpected_frame");
+                reading=input.MoveNext(ct);
             }
         }
         finally { Streams.Release(); }
@@ -66,7 +82,8 @@ public sealed class IntegrationService(IntegrationStore store, IntegrationDataba
 
     public async Task Control(IAsyncStreamReader<Incoming<ControlAgentFrame>> input, IServerStreamWriter<Command> output, ServerCallContext context)
     {
-        var ct = context.CancellationToken; var certificate = Certificate(context);
+        using var stopping=CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken,lifetime.ApplicationStopping);
+        var ct = stopping.Token; var certificate = Certificate(context);
         if (!await Streams.WaitAsync(0, ct)) throw StrictWire.Error(StatusCode.ResourceExhausted, "stream_limit");
         try
         {

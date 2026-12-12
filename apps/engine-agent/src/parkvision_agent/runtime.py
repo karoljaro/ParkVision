@@ -614,6 +614,8 @@ class Agent:
 
     async def run(self):
         tasks = []
+        from .operations import monitor
+        monitoring = asyncio.create_task(monitor(self))
         try:
             control = asyncio.create_task(self.control())
             tasks = [control]
@@ -651,4 +653,6 @@ class Agent:
             await asyncio.gather(*tasks, return_exceptions=True)
             await self.publication_channel.close()
             await self.control_channel.close()
+            monitoring.cancel()
+            await asyncio.gather(monitoring, return_exceptions=True)
             await asyncio.to_thread(self.spool.close)

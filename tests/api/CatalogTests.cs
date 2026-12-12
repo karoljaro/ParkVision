@@ -34,6 +34,26 @@ public sealed class CatalogFixture : IAsyncLifetime
 }
 public class CatalogTests(CatalogFixture f) : IClassFixture<CatalogFixture>
 {
+    [Fact]
+    public async Task SseCacheMissChecksVisibilityWithoutPublishingSnapshot()
+    {
+        var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{
+            ["Integration:Enabled"]="true",["ConnectionStrings:Integration"]=Environment.GetEnvironmentVariable("PARKVISION_PUBLIC_CONNECTION")}).Build();
+        var services=f.Factory.Services;
+        var protection=Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(services);
+        var lifetime=Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>(services);
+        var stream=typeof(ParkVision.Api.Modules.Availability.AvailabilityEndpoints).GetMethod("Stream",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!;
+        foreach(var (id,audience,expected) in new[]{("missing","demonstration",404),("geo-hidden","demonstration",404),(CatalogFixture.Pid,"live",404),(CatalogFixture.Pid,"demonstration",503)})
+        {
+            await using var store=new ParkVision.Api.Modules.Availability.AvailabilityStore(config,services,new CatalogOptions(audience),protection);
+            var signals=new ParkVision.Api.Modules.Availability.AvailabilitySignals();
+            var http=new Microsoft.AspNetCore.Http.DefaultHttpContext{RequestServices=services};http.Response.Body=new MemoryStream();
+            await (Task)stream.Invoke(null,[DomainId.Encode(id),http,store,signals,new ParkVision.Api.Modules.Operations.OperationalState(),lifetime,config,null])!;
+            Assert.Equal(expected,http.Response.StatusCode);
+            Assert.False(signals.TryRead(id,out _));
+            Assert.Contains(expected==404?"parking_not_found":"availability_worker_not_ready",Encoding.UTF8.GetString(((MemoryStream)http.Response.Body).ToArray()));
+        }
+    }
     static string ParkingPath(string id) => "/api/v1/parkings/" + DomainId.Encode(id);
     static string MapPath(string id, string map = "synthetic/map Łódź %?", int rev = 1) => CatalogEndpoints.MapUrl(id, map, rev);
     static JsonElement Json(string s) => JsonDocument.Parse(s).RootElement;
@@ -240,10 +260,12 @@ public class CatalogTests(CatalogFixture f) : IClassFixture<CatalogFixture>
         foreach (var sql in new[] { "SELECT * FROM map_revisions", "SELECT * FROM cameras", "SELECT * FROM camera_configurations", "SELECT * FROM map_frames", "UPDATE parkings SET \"Published\"=false" }) { await using var cmd = new NpgsqlCommand(sql, c); var ex = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync()); Assert.Equal("42501", ex.SqlState); }
     }
     [Fact]
-    public async Task NoAnonymousMutationOrAvailabilityEndpoints()
+    public async Task NoAnonymousMutationAndAvailabilityDefaultsToUnknown()
     {
         foreach (var path in new[] { "/api/v1/parkings", "/api/v1/admin/parkings", ParkingPath(CatalogFixture.Pid) + "/drafts" }) Assert.Contains((await f.Client.PostAsync(path, new StringContent("{}"))).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
-        Assert.Equal(HttpStatusCode.NotFound, (await f.Client.GetAsync(ParkingPath(CatalogFixture.Pid) + "/availability")).StatusCode);
+        var availability=await f.Client.GetAsync(ParkingPath(CatalogFixture.Pid) + "/availability");availability.EnsureSuccessStatusCode();
+        var snapshot=Json(await availability.Content.ReadAsStringAsync());Assert.Equal(0,snapshot.GetProperty("counts").GetProperty("free").GetInt32());
+        Assert.All(snapshot.GetProperty("slots").EnumerateArray(),s=>Assert.False(s.GetProperty("qualified").GetBoolean()));
     }
     [Fact]
     public async Task GeographicExportKeepsFeatureIdentityRingsAndOpenLines()

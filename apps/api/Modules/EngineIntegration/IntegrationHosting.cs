@@ -39,7 +39,7 @@ public static class IntegrationHosting
             });
             k.Limits.Http2.InitialStreamWindowSize = 1024 * 1024;
             k.Limits.Http2.MaxStreamsPerConnection = 8;
-            k.Limits.MaxConcurrentConnections = 160;
+            k.Limits.MaxConcurrentConnections = Math.Clamp(c.GetValue<int?>("Availability:MaxClients") ?? 2048,1,10000)+160;
         });
         builder.Services.AddGrpc(o => { o.MaxReceiveMessageSize = 6 * 1024 * 1024; o.MaxSendMessageSize = 65536; o.EnableDetailedErrors = false; o.ResponseCompressionAlgorithm = null; });
         builder.Services.TryAddSingleton(TimeProvider.System);

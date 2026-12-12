@@ -330,6 +330,16 @@ class Spool:
                 (result, sha256(row[1] + result).digest(), command_id),
             )
 
+    def diagnostics(self):
+        with self.guard:
+            pending, size = self.db.execute("SELECT count(*),coalesce(sum(length(wire)),0) FROM frozen").fetchone()
+            commands, incomplete = self.db.execute("SELECT count(*),coalesce(sum(result IS NULL),0) FROM command").fetchone()
+            return {"pending_publications": pending, "pending_bytes": size,
+                    "commands": commands, "incomplete_commands": incomplete,
+                    "pending_withdrawals": self.db.execute("SELECT count(*) FROM withdrawal WHERE confirmed=0").fetchone()[0],
+                    "allocated_bytes": self.db.execute("PRAGMA page_count").fetchone()[0] * self.db.execute("PRAGMA page_size").fetchone()[0],
+                    "quota_bytes": self.total, "command_quota": 4096}
+
     def close(self):
         with self.guard:
             self.db.close()

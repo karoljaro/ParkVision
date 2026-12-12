@@ -51,6 +51,37 @@ public static class IntegrationAdministration
                      ON CONFLICT(agent_id,parking_id) DO UPDATE SET policy=EXCLUDED.policy,enabled=true
                     """, ct, Convert.ToHexStringLower(SHA256.HashData(cert.RawData)), agent, cert.NotAfter.ToUniversalTime(), policy.ParkingId, JsonSerializer.Serialize(policy, IntegrationJson.Options));
             }
+            else if (action == "compact-identities")
+            {
+                // A retired authority cannot pass Publish's target check even
+                // after its inbox identity is removed. Public checkpoint proves
+                // outbox consumption; run-reuse fences remain permanently.
+                var removed=await tx.Execute("""
+                    WITH batch AS(SELECT i.ctid FROM engine_integration.inbox i
+                     JOIN engine_integration.authority a USING(parking_id)
+                     JOIN engine_integration.availability_streams s USING(parking_id)
+                     WHERE i.agent_id=@p0 AND i.commit_sequence<=s.outbox_checkpoint
+                      AND (a.status='fenced' OR i.epoch<>a.epoch OR i.generation<>a.generation OR i.run_id<>a.run_id)
+                     ORDER BY i.parking_id,i.commit_sequence LIMIT 1000)
+                    DELETE FROM engine_integration.inbox i USING batch b WHERE i.ctid=b.ctid
+                    """,ct,agent);
+                // Keep withdrawal fingerprints/receipts indefinitely, including
+                // conflict detection for globally scoped request IDs. Only the
+                // redundant request wire is compacted, never on a time heuristic.
+                await tx.Execute("UPDATE engine_integration.withdrawals SET request_wire=NULL WHERE agent_id=@p0 AND request_wire IS NOT NULL",ct,agent);
+                Console.WriteLine($"Retired inbox rows: {removed}. Withdrawal identities and receipts retained.");
+            }
+            else if (action == "revoke-certificate")
+            {
+                var cert=X509CertificateLoader.LoadCertificateFromFile(config["certificate"]??throw new InvalidDataException("--certificate required"));
+                var fingerprint=Convert.ToHexStringLower(SHA256.HashData(cert.RawData));
+                if(await tx.Scalar("SELECT agent_id FROM engine_integration.enrollments WHERE certificate_sha256=@p0",ct,fingerprint) as string != agent)throw new InvalidDataException("certificate_agent_mismatch");
+                await tx.Execute("UPDATE engine_integration.enrollments SET enabled=false WHERE certificate_sha256=@p0",ct,fingerprint);
+                var ids=new List<string>();
+                await using(var cmd=tx.Command("SELECT parking_id FROM engine_integration.authority WHERE agent_id=@p0 ORDER BY parking_id FOR UPDATE",agent))
+                await using(var r=await cmd.ExecuteReaderAsync(ct))while(await r.ReadAsync(ct))ids.Add(r.GetString(0));
+                foreach(var id in ids)await RevokeParking(tx,id,"certificate_revoked",ct);
+            }
             else if (action == "revoke")
             {
                 await tx.Execute("SELECT parking_id FROM engine_integration.authority WHERE agent_id=@p0 ORDER BY parking_id FOR UPDATE", ct, agent);

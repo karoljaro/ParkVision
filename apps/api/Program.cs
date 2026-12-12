@@ -6,6 +6,8 @@ using ParkVision.Api.Modules.Catalog;
 using Microsoft.AspNetCore.DataProtection;
 using Npgsql;
 using ParkVision.Api.Modules.EngineIntegration;
+using ParkVision.Api.Modules.Availability;
+using ParkVision.Api.Modules.Operations;
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => { o.Limits.MaxRequestLineSize = 16 * 1024; o.Limits.MaxRequestBodySize = 6 * 1024 * 1024; });
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
@@ -23,7 +25,9 @@ var protection = builder.Services.AddDataProtection().SetApplicationName("ParkVi
 if (builder.Configuration["Catalog:DataProtectionPath"] is { } keyPath) protection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
 if (builder.Configuration["integration-admin"] is { } adminAction) { await IntegrationAdministration.Run(builder.Configuration, adminAction, CancellationToken.None); return; }
 if (builder.Configuration["history-admin"] is { } historyAction) { await ParkVision.Api.Modules.OccupancyHistory.HistoryAdministration.Run(builder.Configuration, historyAction, CancellationToken.None); return; }
+builder.AddOperations();
 var integrationEnabled = builder.AddEngineIntegration();
+builder.AddAvailability();
 var app = builder.Build();
 if (integrationEnabled) app.MapEngineIntegration();
 app.UseExceptionHandler();
@@ -36,8 +40,10 @@ app.UseStatusCodePages(async context =>
     http.Response.Headers.CacheControl = "no-store";
     await Results.Problem(statusCode: 400, title: "invalid_request").ExecuteAsync(http);
 });
-app.Use(async (http, next) => { try { await next(http); } catch (InvalidDataException) { await Results.Problem(statusCode: 400, title: "invalid_request").ExecuteAsync(http); } catch (NpgsqlException) { await Results.Problem(statusCode: 503, title: "database_unavailable").ExecuteAsync(http); } });
+app.Use(async (http, next) => { try { await next(http); } catch (InvalidDataException) { await Results.Problem(statusCode: 400, title: "invalid_request").ExecuteAsync(http); } catch (NpgsqlException) { await Results.Problem(statusCode: 503, title: "database_unavailable").ExecuteAsync(http); } catch (Grpc.Core.RpcException) { if (http.Response.HasStarted) http.Abort(); else await Results.Problem(statusCode: 503, title: "availability_unavailable").ExecuteAsync(http); } });
+app.MapOperations();
 app.MapCatalog();
+app.MapAvailability();
 app.MapOpenApi();
 app.MapGet("/health/live", () => TypedResults.Ok(new HealthStatus("healthy"))).WithName("liveness");
 app.MapGet("/health/ready", async (CatalogDb db, CancellationToken ct) => { try { return await db.Database.CanConnectAsync(ct) && !(await db.Database.GetPendingMigrationsAsync(ct)).Any() ? Results.Ok(new HealthStatus("healthy")) : Results.Problem(statusCode: 503); } catch { return Results.Problem(statusCode: 503); } }).WithName("readiness").Produces<HealthStatus>().ProducesProblem(503);

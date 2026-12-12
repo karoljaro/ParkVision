@@ -9,12 +9,12 @@ services:
     ports: ["127.0.0.1:${PARKVISION_DB_PORT:-55440}:5432"]
     volumes: ["db-data:/var/lib/postgresql"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d parkvision"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d parkvision"]
       interval: 2s
       timeout: 3s
       retries: 30
   migrate:
-    image: localhost/parkvision-local-api:0.4-package1
+    image: localhost/parkvision-local-api:0.4-m3
     build:
       context: ../..
       dockerfile: apps/api/Containerfile
@@ -25,7 +25,8 @@ services:
       db: {condition: service_healthy}
     profiles: [tools]
   api:
-    image: localhost/parkvision-local-api:0.4-package1
+    stop_grace_period: 40s
+    image: localhost/parkvision-local-api:0.4-m3
     build:
       context: ../..
       dockerfile: apps/api/Containerfile

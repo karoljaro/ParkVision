@@ -1,11 +1,41 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "ParkVision Package 1 API",
-    "description": "Implemented M0–M1 read-only catalog. Future integration contract is a separate design document.",
-    "version": "0.4-package1"
+    "title": "ParkVision Public API",
+    "description": "Implemented catalog and availability REST/SSE. Private integration and operational models are never public.",
+    "version": "0.4-m3"
   },
   "paths": {
+    "/health/availability": {
+      "get": {
+        "tags": [
+          "ParkVision.Api"
+        ],
+        "operationId": "availabilityReadiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/parkings": {
       "get": {
         "tags": [
@@ -376,6 +406,214 @@
         }
       }
     },
+    "/api/v1/parkings/{parkingId}/availability": {
+      "get": {
+        "tags": [
+          "AvailabilityEndpoints"
+        ],
+        "operationId": "getAvailability",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "map_revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "configuration_revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilitySnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parkings/{parkingId}/availability/stream": {
+      "get": {
+        "tags": [
+          "AvailabilityEndpoints"
+        ],
+        "description": "SSE snapshot replacements, durable sequential replay, heartbeat, map_changed/reset. Last-Event-ID takes precedence over after. Reset closes stream; clear state and fetch snapshot. See docs/operations/PUBLIC-AVAILABILITY.md.",
+        "operationId": "streamAvailability",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "description": "Opaque cursor; nonempty header overrides after. Invalid or foreign cursor emits reset and closes stream.",
+            "schema": {
+              "maxLength": 4096,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AvailabilitySnapshot"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AvailabilityReset"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AvailabilityHeartbeat"
+                    }
+                  ],
+                  "description": "JSON data payload inside SSE framing. event=snapshot uses AvailabilitySnapshot; reset/map_changed use AvailabilityReset; heartbeat uses AvailabilityHeartbeat. State event id is the opaque stream cursor."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": [
@@ -429,6 +667,370 @@
   },
   "components": {
     "schemas": {
+      "AvailabilityCounts": {
+        "required": [
+          "free",
+          "occupied",
+          "unknown",
+          "stale"
+        ],
+        "type": "object",
+        "properties": {
+          "free": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "occupied": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unknown": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AvailabilityEstimate": {
+        "required": [
+          "state",
+          "status",
+          "trust_mode",
+          "valid_until",
+          "remaining_ttl_ms"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "free",
+              "occupied"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "held"
+            ],
+            "type": "string"
+          },
+          "trust_mode": {
+            "const": "demonstration",
+            "type": "string"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remaining_ttl_ms": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "AvailabilityGroup": {
+        "required": [
+          "id",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AvailabilityCounts"
+          }
+        }
+      },
+      "AvailabilityHeartbeat": {
+        "required": [
+          "server_time"
+        ],
+        "type": "object",
+        "properties": {
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AvailabilityReset": {
+        "required": [
+          "schema_version",
+          "parking_id",
+          "reason",
+          "snapshot_url",
+          "oldest_cursor"
+        ],
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "parking_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "snapshot_url": {
+            "type": "string"
+          },
+          "oldest_cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AvailabilitySlot": {
+        "required": [
+          "parking_id",
+          "slot_id",
+          "area_id",
+          "level_id",
+          "sector_id",
+          "state",
+          "qualified",
+          "effective_at",
+          "valid_until",
+          "remaining_ttl_ms",
+          "reason",
+          "estimate"
+        ],
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string"
+          },
+          "slot_id": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "level_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sector_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "enum": [
+              "free",
+              "occupied",
+              "unknown",
+              "stale"
+            ],
+            "type": "string"
+          },
+          "qualified": {
+            "type": "boolean"
+          },
+          "effective_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "valid_until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "remaining_ttl_ms": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AvailabilityEstimate"
+              }
+            ]
+          }
+        }
+      },
+      "AvailabilitySnapshot": {
+        "required": [
+          "schema_version",
+          "parking_id",
+          "audience",
+          "map",
+          "configuration_revision",
+          "map_url",
+          "stream",
+          "server_time",
+          "quality",
+          "coverage",
+          "counts",
+          "levels",
+          "areas",
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "maximum": 1,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "parking_id": {
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "live",
+              "demonstration"
+            ],
+            "type": "string"
+          },
+          "map": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MapRef"
+              }
+            ]
+          },
+          "configuration_revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "map_url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stream": {
+            "$ref": "#/components/schemas/AvailabilityStream"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quality": {
+            "enum": [
+              "live_qualified",
+              "demonstration",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AvailabilityCounts"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityGroup"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityGroup"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilitySlot"
+            }
+          }
+        }
+      },
+      "AvailabilityStream": {
+        "required": [
+          "epoch",
+          "sequence",
+          "cursor"
+        ],
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
       "Coverage": {
         "required": [
           "total_slots",
@@ -630,7 +1232,8 @@
           "quality": {
             "enum": [
               "demonstration",
-              "unavailable"
+              "unavailable",
+              "live_qualified"
             ],
             "type": "string"
           },
@@ -638,6 +1241,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "availability": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AvailabilityCounts"
+              }
             ]
           }
         }
@@ -1011,6 +1624,9 @@
     }
   },
   "tags": [
+    {
+      "name": "AvailabilityEndpoints"
+    },
     {
       "name": "CatalogEndpoints"
     },
