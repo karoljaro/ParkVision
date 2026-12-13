@@ -174,3 +174,19 @@ Catalog-only import no longer claims runtime active. See [ADR019](adr/019-identi
 and [operations](../operations/OPERATOR-MANAGEMENT.md). Independent recheck remains
 separate; historical review is not rewritten as accepted. No Angular/M5 or new
 transport/infra, CV field qualification or commercial certification is implied.
+
+## M5 — Routing & Navigation (13 December 2026 candidate)
+
+Implemented the complete academic backend scope: RoadRouter/real pinned OSRM,
+authenticated entrance/configuration/closure pins, typed AgentControl facade of
+existing Engine routing, frame-aware topology/points, target selection and expiry,
+one bounded race retry, revalidation API and honest road-only/failure outcomes.
+Actual generated OpenAPI/TypeScript and Podman routing overlay are included.
+See [ADR020](adr/020-routing-navigation.md) and [runbook](../operations/ROUTING.md).
+
+Verification uses a small real Monaco road extract, a separate disconnected
+synthetic OSRM dataset, real PostgreSQL/PostGIS/roles and HTTPS/mTLS plus synthetic
+parking/Availability fixtures. This does not certify live CV, field-safe access,
+turn-by-turn guidance, WAN/GPU/soak/SSE capacity or a geography joining the two
+independent demonstrators. M6/Angular and Analytics have not started. The
+implementation verdict and exact evidence are kept in the external M5 report.

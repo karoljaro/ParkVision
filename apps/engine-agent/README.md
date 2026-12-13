@@ -220,3 +220,10 @@ Stop the Agent first; confirmed withdrawals and absence of local authority are
 required. The complete fsynced/hash-verified SQLite archive precedes retirement.
 Command identities, observation markers, checkpoints and run artifacts remain.
 [Full operations, quotas, PKI rotation and recovery](../../docs/operations/PUBLIC-AVAILABILITY.md).
+
+M5 adds read-only typed ROUTE commands on the existing outgoing AgentControl
+stream. `parkvision_agent.routing` calls the installed Engine base routing API on
+its pinned local map; no models/Torch are loaded. Configuration and publication
+commands keep their existing behavior. Deploy the updated Agent before enabling
+internal routes; old strict clients reject the new safety field and the public
+API falls back to the road plan. See [routing runbook](../../docs/operations/ROUTING.md).

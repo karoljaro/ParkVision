@@ -814,3 +814,13 @@ Logout unieważnia wszystkie wydane sesje konta, a receipts credentials mają
 commitment HMAC z kluczem poza bazą. [Instrukcja M4](../operations/OPERATOR-MANAGEMENT.md)
 opisuje uruchomienie, ograniczenia profilu źródeł, retry, bezpieczeństwo i audyt.
 OpenAPI/TypeScript są eksportowane z rzeczywistego hosta.
+
+### M5 execution note — 13 December 2026
+
+The routing direction in section10 is now implemented by the existing monolith,
+OSRM26.11.0 MLD/car and the outgoing AgentControl/base Engine facade.
+[ADR020](adr/020-routing-navigation.md) records bounded typed payloads, immutable
+settings/closure ownership, entrance/target checks and evidence limits. The
+[runbook](../operations/ROUTING.md) documents the small real OSRM setup and public
+map/topology API. Backend routing is a travel plan, never a reservation or field
+navigation approval. Source Engine algorithm/CV release is unchanged.

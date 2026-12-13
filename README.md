@@ -104,3 +104,8 @@ Historyczne M2.2/M2.3 zaakceptowano w `d17717b` po zamknięciu IR-M23-01–05/R0
 ## M4 — kandydat do niezależnego review
 
 [Identity i zarządzanie konfiguracją](docs/operations/OPERATOR-MANAGEMENT.md) działa w istniejącym monolicie, z dodatkową ograniczoną rolą DB i nakładką `compose.management.yaml`, bez nowej usługi infrastrukturalnej. Uruchom `local.py management` po profilu integracji, przygotuj HTTPS i wykonaj jednorazowy bootstrap administratora. Konta, granty, hasła/TOTP, prywatny katalog, szkice, approval, aktywacja, historia audytu i typowane komendy runtime są dostępne przez rzeczywiste API/OpenAPI/TypeScript. Engine zachowuje własny release; Agent pobiera zatwierdzony pakiet geometrii przez typowany gRPC control i uruchamia nowy manifest z lokalnymi źródłami/sekretami. Runtime active wymaga zgodnego observed i durable snapshotu, osobno od catalog_status. Logout unieważnia wszystkie sesje konta, a receipts credentials używają klucza spoza DB. Aktywacja nie oznacza field readiness ani automatycznego live. NuGet Identity/EF Core i dotnet-ef są przypięte do 11.0.1 z powodu wykrytych podatności Identity 11.0.0. SDK pozostaje 11.0.100; obraz ASP.NET runtime jest przypięty digestem do 11.0.1, a M4 odmawia startu na starym Identity Core.
+
+M5 backend routing (OSRM + existing Engine facade), configuration/target pins and
+executed REST contracts: [routing operations](docs/operations/ROUTING.md),
+[ADR020](docs/architecture/adr/020-routing-navigation.md). Plans are not
+reservations or approved field navigation; Angular/M6 is not implemented.

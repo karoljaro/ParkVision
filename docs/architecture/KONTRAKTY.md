@@ -437,3 +437,41 @@ Logout unieważnia wszystkie sesje konta przez security stamp. Receipts credenti
 używają HMAC z kluczem poza DB; migracja usuwa stare szybkie hashe. Błędy mediatype
 415 i rozmiaru 413 mają ProblemDetails (`unsupported_media_type`,
 `request_too_large`) i są obecne w wykonanym OpenAPI/TS.
+
+## M5 — executed Routing API and typed control
+
+M5 implementation is specified by [ADR020](adr/020-routing-navigation.md) and
+[operations](../operations/ROUTING.md); the actual OpenAPI/TypeScript includes
+`GET /parkings/{parkingId}/routing`, `POST .../routing/routes` and
+`POST .../routing/revalidate`. No reservation is created. Responses carry exact
+map/source/settings/configuration pins, selected approved entrance, OSRM dataset
+pin, separate WGS84 road geometry and frame/level-aware internal points. Public
+capabilities include allowlisted graph topology without edge source provenance.
+The original SpatialMap and Engine schema remain unchanged.
+
+Optional `routing` is part of the existing exact M4 settings document. Approval
+and activation bind its Engine graph1, entrance→road/node binding and closures;
+settings SHA256/configuration revision are the closure revision. A new approved
+revision is required to change them. Limits:8 entrances,128 nodes,512 edges,
+64KiB settings,128 candidate slots. No virtual edge or georeferencing is inferred.
+
+`Command.routing` field10 contains `RoutingQuery`; `CommandResult.routing` field7
+contains `RoutingResult`, defined in the single integration.proto. Queries pin
+map bytes/configuration/settings and carry graph, closures, entrance and fresh
+candidate deadlines/trust. They are read-only and use the installed base Engine
+map; no inference or process lifecycle action is part of ROUTE. The Agent's
+control receive ceiling becomes256KiB, its bounded result remains<=64KiB. Old
+strict Agents reject the new field; missing/rejected facade returns entrance-only.
+No existing field number, RPC signature or source publication semantics changes.
+
+OSRM uses fixed private origin/car/MLD,3s requests, snap limits, bearing and
+approach, configured region and bounded GeoJSON. Planning has a30s overall
+budget,6s Agent commands, concurrency4/process and default20 requests/min/IP.
+A race gets at most one retry, then409 `availability_changed`. The backend checks
+the returned directed approved edges, closures, cost and eligible target.
+Revalidation tokens bind audience/parking, pins, entrance, authority safety key,
+target/trust and min(30s, ORIGINAL source deadlines). Tokens never extend expiry.
+Qualified FREE is eligible only in the live audience; demonstration must be
+explicit, confirmed, non-held and unexpired. UNKNOWN/stale/occupied never become
+live FREE. Plans remain `travel_plan_demonstration`, including routes to qualified
+observations. Field navigation approval is a separate unmet operational gate.
