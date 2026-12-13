@@ -790,3 +790,27 @@ procesu/DB/workerów/SSE i standardowe Meter/ActivitySource/JSON log scopes. Age
 zapisuje prywatną świeżą diagnostykę bez serwera przychodzącego i archiwizuje
 potwierdzoną kwarantannę spool przed usunięciem. Nie dodano infrastruktury monitoringu,
 brokera, HA, UI ani nowego IAM. [Praktyczne operacje i granice](../operations/PUBLIC-AVAILABILITY.md).
+
+## M4 — wykonana warstwa zarządzania
+
+[ADR019](adr/019-identity-configuration.md) opisuje implementację Identity i
+workflow konfiguracji po baseline `a271324`. Nowy moduł Management korzysta z
+istniejącego importera, domeny katalogu, blokad authority oraz CatalogHistory;
+nie przenosi algorytmów CV. Szkic i uwierzytelniony approval są oddzielone od
+aktywnej rewizji, a aktywacja/fence/membership/public projections/history/audit
+zatwierdzają się w jednej transakcji. N01–N03 mają migracyjne zabezpieczenia
+przed nowymi writerami. RLS chroni scope ograniczonej roli operatorskiej;
+nie wprowadzono domeny tenantów. Identity i wymagane EF Core są przypięte do
+11.0.1 po odrzuceniu podatnego Identity 11.0.0 przez NuGet audit.
+
+API wystarcza do przyszłego panelu operatora; UI pozostaje poza M4.
+Zatwierdzany pakiet geometrii jest niezmienny. Typowany APPLY_CONFIGURATION i
+porcjowane pobieranie po istniejącym mTLS/gRPC pozwalają Agentowi przygotować
+nowy manifest z lokalnie provisionowanymi źródłami i uruchomić nowy Engine run.
+Backend odróżnia catalog_status od desired/observed; runtime active wymaga
+zgodnych pinów i snapshotu potwierdzonego durable ACK. Błąd/expiry fencingują
+próbę; retry tworzy nową generation. Geometry approval nie kwalifikuje live.
+Logout unieważnia wszystkie wydane sesje konta, a receipts credentials mają
+commitment HMAC z kluczem poza bazą. [Instrukcja M4](../operations/OPERATOR-MANAGEMENT.md)
+opisuje uruchomienie, ograniczenia profilu źródeł, retry, bezpieczeństwo i audyt.
+OpenAPI/TypeScript są eksportowane z rzeczywistego hosta.

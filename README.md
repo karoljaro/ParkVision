@@ -1,6 +1,6 @@
 # ParkVision
 
-Backend ParkVision v0.4: zaakceptowane M0–M2.3 oraz kandydat M3.1/M3.2 z publiczną dostępnością REST/SSE i diagnostyką operacyjną. Engine v0.3.3 i Agent v0.4.0 uruchamiają się niezależnie. Backend nie wymaga ML, Torch ani GPU. Identity, właściwy frontend, routing i nowe workflow konfiguracji pozostają kolejnymi etapami.
+Backend ParkVision v0.4: zaakceptowane M0–M3.2 oraz kandydat M4 z publiczną dostępnością REST/SSE i diagnostyką operacyjną. Engine v0.3.3 i Agent v0.4.0 uruchamiają się niezależnie. Backend nie wymaga ML, Torch ani GPU. Kandydat M4 dodaje Identity, przypisania operatorów i workflow szkic → approval → aktywna rewizja. Właściwy frontend i routing pozostają dalszymi etapami.
 
 ## Uruchomienie lokalne
 
@@ -18,7 +18,7 @@ Dwa rzeczywiste materiały demonstracyjne, bez georeferencji i bez kwalifikowane
 python3 tools/backend/local.py demo
 ```
 
-To jawnie przełącza ten lokalny host na audience `demonstration`, importuje oryginalną mapę Collingwood/ClearPix i uruchamia API. Lista: `http://127.0.0.1:5186/api/v1/parkings`. Runtime OpenAPI: `/openapi/v1.json`. Health: `/health/live`, `/health/ready`. Brak endpointów modyfikujących dane. Kamera i slot zachowują pełną parę z parkingiem.
+To jawnie przełącza ten lokalny host na audience `demonstration`, importuje oryginalną mapę Collingwood/ClearPix i uruchamia API. Lista: `http://127.0.0.1:5186/api/v1/parkings`. Runtime OpenAPI: `/openapi/v1.json`. Health: `/health/live`, `/health/ready`. Publiczny katalog nie udostępnia mutacji; osobny zakres operatorski wymaga włączonego profilu M4, HTTPS, sesji i CSRF. Kamera i slot zachowują pełną parę z parkingiem.
 
 Ścieżki szczegółów/map używają `~base64url(UTF-8 ID)` bez paddingu; odpowiedź katalogu zawiera gotowy `map_url`. Zapytania: `q`, `bbox=minLon,minLat,maxLon,maxLat` albo `longitude/latitude/radius_m`, `cursor`, `limit`1–100. Filtr tekstowy i przestrzenny są stosowane łącznie, także podczas paginacji. Cursor jest opaque i związany z filtrami, audience i wersją katalogu. Wspierana zmiana przez import nowej rewizji konfiguracji wymaga rozpoczęcia paginacji od nowa (409). Błędy parsowania parametrów oraz walidacji zwracają HTTP400 z `application/problem+json`, `code` i `trace_id`.
 
@@ -40,7 +40,7 @@ Migracje są jawnym zadaniem przed uruchomieniem API; host nie migruje bazy auto
 
 ## Kontrakty
 
-`contracts/public/v1/openapi.json` jest eksportem aktualnego hosta katalogu i availability REST/SSE M3.1. `contracts/design/openapi.json` opisuje pełny system i przyszłe endpointy, których obecność w projekcie nie oznacza implementacji.
+`contracts/public/v1/openapi.json` jest eksportem aktualnego hosta katalogu, availability REST/SSE i Identity/operator M4. `contracts/design/openapi.json` opisuje pełny system i przyszłe endpointy, których obecność w projekcie nie oznacza implementacji.
 
 ```sh
 cd contracts
@@ -63,7 +63,7 @@ Ten ostatni krok wymaga środowiska z bazowymi zależnościami Engine (NumPy/Ope
 
 Oryginały map są zachowane jako bytea z SHA256, transakcyjnie z katalogiem. Baza blokuje UPDATE/DELETE zapisanych wierszy rewizji, członkostwa i projekcji; importer przy znanym pinie zwraca duplicate/conflict. Publiczna projekcja ma allowlistę pól, własny hash i ETag z dokładnych bajtów reprezentacji oraz audience. `If-None-Match` obsługuje304; przed każdym odczytem jest sprawdzana publikacja parkingu. Lokalne mapy nie mają geograficznego GeoJSON. Dane geograficzne wymagają jawnej ramy EPSG4326; syntetyczne współrzędne są tylko fixture.
 
-Przed dodaniem kolejnych ścieżek zapisu pozostają ograniczenia wskazane w niezależnym review: N01 — bezpośrednia zmiana samej lokalizacji bez nowej rewizji nie resetuje cursora; N02 — część FK nie wymusza wspólnego pina/zakresu całej relacji; N03 — triggery nie blokują późniejszych INSERT do istniejącej rewizji. Obecny importer waliduje zakresy i nie rozszerza znanego pina, a publiczna rola ma tylko odczyt. Nie oznacza to pełnego domknięcia rewizji na poziomie DB wobec innych writerów.
+M4 domyka N01–N03 przed nowymi writerami: lokalizacja uczestniczy w fingerprint katalogu/cursora, pełne złożone FK spinają parking/configuration/map/area/feature/slot, a dzieci rewizji można dopisać tylko w transakcji jej utworzenia. Zatwierdzony szkic, decyzja i audyt mają osobne zabezpieczenia niezmienności. [Instrukcja M4](docs/operations/OPERATOR-MANAGEMENT.md) opisuje role/RLS, Identity, migracje i pełny workflow.
 
 IANA timezone jest częścią rewizji. Collingwood ma America/Toronto, ClearPix ma techniczne Etc/UTC do potwierdzenia przez operatora; nie wywnioskowano jego lokalizacji. W historycznym M1 `configured_slots` i `fresh_qualified_slots` były0. Kandydat M3 wylicza je wraz z licznikami dostępności z aktualnej zgodnej projekcji, a brak źródła nadal nie oznacza FREE. Źródłowy status provenance nie jest uwierzytelnionym zatwierdzeniem backendu.
 
@@ -100,3 +100,7 @@ Baseline zaakceptowanego M2.1: `dcf3955`; Engine i Agent pozostają bez zmian. M
 Health: `/health/live`, `/health/ready`, `/health/integration`, `/health/availability`. Prywatne metryki/status mają osobny listener loopback; Agent zapisuje prywatną diagnostykę lokalną. Runtime OpenAPI i wygenerowane typy opisują wykonane REST/SSE. Publiczny SSE stosuje pełne zastąpienia, bez frontendowej aplikacji i bez deklaracji exactly-once.
 
 Historyczne M2.2/M2.3 zaakceptowano w `d17717b` po zamknięciu IR-M23-01–05/R01. Wcześniejsze wzmianki „kandydat” w historycznych sekcjach odnoszą się do tamtych etapów. Status M3 i wykonane oraz niewykonane obowiązkowe bramki są w ROADMAP i zewnętrznym raporcie; nie oznacza to akceptacji terenowej.
+
+## M4 — kandydat do niezależnego review
+
+[Identity i zarządzanie konfiguracją](docs/operations/OPERATOR-MANAGEMENT.md) działa w istniejącym monolicie, z dodatkową ograniczoną rolą DB i nakładką `compose.management.yaml`, bez nowej usługi infrastrukturalnej. Uruchom `local.py management` po profilu integracji, przygotuj HTTPS i wykonaj jednorazowy bootstrap administratora. Konta, granty, hasła/TOTP, prywatny katalog, szkice, approval, aktywacja, historia audytu i typowane komendy runtime są dostępne przez rzeczywiste API/OpenAPI/TypeScript. Engine zachowuje własny release; Agent pobiera zatwierdzony pakiet geometrii przez typowany gRPC control i uruchamia nowy manifest z lokalnymi źródłami/sekretami. Runtime active wymaga zgodnego observed i durable snapshotu, osobno od catalog_status. Logout unieważnia wszystkie sesje konta, a receipts credentials używają klucza spoza DB. Aktywacja nie oznacza field readiness ani automatycznego live. NuGet Identity/EF Core i dotnet-ef są przypięte do 11.0.1 z powodu wykrytych podatności Identity 11.0.0. SDK pozostaje 11.0.100; obraz ASP.NET runtime jest przypięty digestem do 11.0.1, a M4 odmawia startu na starym Identity Core.

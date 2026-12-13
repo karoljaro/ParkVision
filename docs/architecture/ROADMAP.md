@@ -154,3 +154,23 @@ Weryfikacja wykonawcy:7 testów klienta,6 Agenta,6 API i26 assertions z realnym
 Kestrelem/PostGIS/mTLS PASS. **M3.1 i M3.2: FIXED — READY FOR INDEPENDENT RECHECK**;
 historyczny werdykt review pozostaje CHANGES REQUIRED do niezależnego recheck.
 M3-G01 pozostaje RESOLVED, akademickie kryteria nie zostały zmienione.
+
+## M4 — implemented candidate (13 December 2026)
+
+Assignment baseline `a271324`; implementation does not imply independent review
+or user acceptance. N01–N03 are closed in the new catalog sealing migration.
+Identity cookies/CSRF/Origin, account/grant/password/TOTP management, assigned
+parking permissions, draft validation/edit/import, hash-bound authenticated
+approval, immutable revisions, atomic activation/history/fencing/audit and typed
+runtime controls are implemented in the existing monolith. PostgreSQL RLS uses
+request-local parking/map scope; this is one installation, without a new tenant
+model. Runtime OpenAPI and generated TypeScript include the actual API.
+
+M4 review returned CHANGES REQUIRED (IR-M4-01–03). The correction adds typed
+immutable configuration packages, Agent reconcile with new run/generation,
+matching observed/durable inbox confirmation, explicit failure/expiry/retry,
+server-side logout of all sessions and externally keyed credential receipts.
+Catalog-only import no longer claims runtime active. See [ADR019](adr/019-identity-configuration.md)
+and [operations](../operations/OPERATOR-MANAGEMENT.md). Independent recheck remains
+separate; historical review is not rewritten as accepted. No Angular/M5 or new
+transport/infra, CV field qualification or commercial certification is implied.

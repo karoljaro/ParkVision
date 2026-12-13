@@ -389,3 +389,51 @@ obowiązkowe. Controlled replay nie jest przeliczany na świeży host_utc estima
 [Uruchomienie, limity, health/diagnostyka, checkpointy i recovery](../operations/PUBLIC-AVAILABILITY.md).
 M3 nie dodaje operator approval, Identity, publicznej analityki ani nowego writera
 konfiguracji. Historyczne N01–N03 pozostają bramką przyszłych workflow M4.
+
+## M4 — wykonane kontrakty operatorskie
+
+Wykonany kontrakt ma źródło w runtime `/openapi/v1.json`, eksport
+`contracts/public/v1/openapi.json` i generowany `contracts/generated/public-v1.d.ts`.
+[ADR019](adr/019-identity-configuration.md) oraz [instrukcja](../operations/OPERATOR-MANAGEMENT.md)
+opisują sesje, role, CSRF/Origin, RLS, granice i pełny przebieg. Nowy szkic jest
+jednoparkingowym SpatialMap + dokładne `settings_utf8`; ma wersję/hash/ETag i
+nie zmienia katalogu. Zatwierdzenie wiąże tę konkretną wersję i komentarz.
+Aktywacja jest atomową transakcją backendu, ma UUID operacji, wycofuje poprzednią
+dostępność. Oddzielny `catalog_status` nie oznacza runtime `active`.
+Runtime wymaga zgodnego desired/observed i durable commit snapshotu Agenta;
+nie oznacza kwalifikacji live.
+Oryginalny lokalny importer demonstracyjny nadal obsługuje wspólne mapy.
+
+Operator API obejmuje parkingi/permissions/cameras, walidację, listę/tworzenie/
+edycję/odczyt szkiców, approval, deployments/operations, history, runtime-binding
+oraz start/stop/restart i odczyt wyników commands. Kamery/tożsamości i ich piny są
+rejestrowane przez pełny zatwierdzany szkic. GET/PUT
+`/drafts/{draftId}/runtime-package` pozwala przygotować i odczytać dokładny
+pakiet przed approval; decyzja wiąże jego SHA256. Aktywacja kolejkuje typowany
+`APPLY_CONFIGURATION` oraz desired generation w istniejącym gRPC control.
+`AgentControl.GetConfigurationArtifact` dostarcza maksymalnie 32768 bytes na
+porcję, z deployment UUID, SHA256, offset i total, do 16 MiB całości.
+`ConfigurationPackage` zawiera source-profile SHA256, mapę, konfiguracje kamer,
+trust i authorities; nie zawiera źródeł, ścieżek poleceń, interpreterów ani sekretów.
+`Command.configuration` wybiera deployment/package/config-revision;
+`CommandResult.observed` ma piny map/config, manifest SHA, sesję, run i durable
+commit_sequence. OpenSession wiąże deployment/package/desired generation z grantem.
+Backend sprawdza te dane względem aktualnego katalogu, authority i inbox.
+Stany: `awaiting_configuration`, `reconciling`, `active`, `activation_failed`,
+`inactive`, `unavailable`, `superseded`. Retry `/deployments/{id}/reconcile`
+tworzy nową generation. ROUTE i opaque request nadal nie są wykonywane.
+Legacy runtime-binding nie zastępuje zarządzanego pakietu.
+
+Admin API obejmuje konta, access, password reset, przypisania parkingów (PUT/DELETE),
+tworzenie prywatnego parkingu i globalny audyt. Auth obejmuje csrf/login/logout/me,
+zmianę hasła oraz TOTP setup/enable; logowanie z włączonym TOTP wymaga kodu.
+Katalogowy audience parkingu jest wybierany przy utworzeniu i nie jest zmieniany
+importem. Zmiana timezone wymaga nowej konfiguracji; PATCH parkingu może zmieniać
+nazwę/adres/lokalizację/publikację. Historia konfiguracji używa jawnego `after`
+(exclusive audit ID) i limitu 1–100, zawsze z parking scope. To nie jest publiczna
+historia surowych obserwacji ani Analytics.
+
+Logout unieważnia wszystkie sesje konta przez security stamp. Receipts credentials
+używają HMAC z kluczem poza DB; migracja usuwa stare szybkie hashe. Błędy mediatype
+415 i rozmiaru 413 mają ProblemDetails (`unsupported_media_type`,
+`request_too_large`) i są obecne w wykonanym OpenAPI/TS.
