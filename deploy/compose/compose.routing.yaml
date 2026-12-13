@@ -1,0 +1,26 @@
+# Apply after compose.yaml + compose.integration.yaml + compose.management.yaml.
+# Build a bounded regional MLD dataset OFFLINE before enabling the service.
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian@sha256:641770fc71eb46209353a547143b13237bb63bd984cc38ddaa20f6c666bda8dd
+    command: [osrm-routed, --algorithm, mld, --threads, "2", /data/region.osrm]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2
+    mem_limit: 512m
+    volumes:
+      - ${PARKVISION_OSRM_DIRECTORY:?preprocessed regional dataset directory required}:/data:ro,Z
+    # Private compose network only; the public API is the routing boundary.
+  api:
+    environment:
+      Routing__Enabled: "true"
+      Routing__OsrmUrl: http://osrm:5000/
+      Routing__DatasetSha256: ${PARKVISION_OSRM_SHA256:?exact source dataset hash required}
+      Routing__DatasetAt: ${PARKVISION_OSRM_AT:?ISO UTC dataset date required}
+      Routing__West: ${PARKVISION_OSRM_WEST:?regional bbox required}
+      Routing__South: ${PARKVISION_OSRM_SOUTH:?regional bbox required}
+      Routing__East: ${PARKVISION_OSRM_EAST:?regional bbox required}
+      Routing__North: ${PARKVISION_OSRM_NORTH:?regional bbox required}
+    depends_on:
+      osrm: {condition: service_started}

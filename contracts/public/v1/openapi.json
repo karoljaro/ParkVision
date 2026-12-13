@@ -2,8 +2,8 @@
   "openapi": "3.1.2",
   "info": {
     "title": "ParkVision API",
-    "description": "Implemented public catalog/availability REST/SSE and authenticated Identity/operator configuration workflow. Original artifacts are restricted to assigned operators.",
-    "version": "0.4-m4"
+    "description": "Implemented catalog, availability, Identity/configuration and M5 road/internal routing. Routes are travel plans, never reservations. Original artifacts are restricted to assigned operators.",
+    "version": "0.4-m5"
   },
   "paths": {
     "/health/availability": {
@@ -974,7 +974,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -1149,7 +1149,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -1324,7 +1324,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -1639,7 +1639,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -1804,7 +1804,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -1952,7 +1952,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -2136,7 +2136,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -2291,7 +2291,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -2494,7 +2494,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -2652,7 +2652,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -2866,7 +2866,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -3068,7 +3068,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -3271,7 +3271,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -3457,7 +3457,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -3632,7 +3632,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -3790,7 +3790,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -3996,7 +3996,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -4152,7 +4152,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -4318,7 +4318,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -4485,7 +4485,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -4698,7 +4698,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -4903,7 +4903,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -5051,7 +5051,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -5209,7 +5209,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -5413,7 +5413,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -5574,7 +5574,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -5735,7 +5735,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -5939,7 +5939,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -6125,7 +6125,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -6292,7 +6292,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       },
@@ -6505,7 +6505,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -6720,7 +6720,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -6926,7 +6926,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -7093,7 +7093,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -7279,7 +7279,7 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
       }
@@ -7485,9 +7485,278 @@
         },
         "security": [
           {
-            "OperatorSession": []
+            "OperatorSession": [ ]
           }
         ]
+      }
+    },
+    "/api/v1/parkings/{parkingId}/routing": {
+      "get": {
+        "tags": [
+          "ParkVision.Api"
+        ],
+        "operationId": "routingCapabilities",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingCapabilities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parkings/{parkingId}/routing/routes": {
+      "post": {
+        "tags": [
+          "ParkVision.Api"
+        ],
+        "operationId": "planRoute",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parkings/{parkingId}/routing/revalidate": {
+      "post": {
+        "tags": [
+          "ParkVision.Api"
+        ],
+        "operationId": "revalidateRoute",
+        "parameters": [
+          {
+            "name": "parkingId",
+            "in": "path",
+            "description": "Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015.",
+            "required": true,
+            "schema": {
+              "maxLength": 855,
+              "pattern": "^~[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteRevalidation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevalidationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -8697,6 +8966,77 @@
         },
         "additionalProperties": false
       },
+      "InternalPlan": {
+        "required": [
+          "status",
+          "slot_id",
+          "trust_mode",
+          "cost",
+          "weight_units",
+          "edges",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "route",
+              "no_route",
+              "no_available_slot",
+              "missing_calibration",
+              "unavailable_geometry",
+              "routing_unavailable",
+              "not_requested"
+            ],
+            "type": "string"
+          },
+          "slot_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trust_mode": {
+            "enum": [
+              "qualified",
+              "demonstration",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "weight_units": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutePoint"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "Location": {
         "required": [
           "longitude",
@@ -9441,6 +9781,70 @@
         },
         "additionalProperties": false
       },
+      "PublicRouteEdge": {
+        "required": [
+          "id",
+          "from",
+          "to",
+          "cost",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "cost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "enum": [
+              "detected",
+              "inferred",
+              "operator_approved"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicRouteGraph": {
+        "required": [
+          "weight_units",
+          "nodes",
+          "edges"
+        ],
+        "type": "object",
+        "properties": {
+          "weight_units": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteNode"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRouteEdge"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "PublicSlot": {
         "required": [
           "parking_id",
@@ -9459,6 +9863,503 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RevalidationResponse": {
+        "required": [
+          "status",
+          "parking_id",
+          "slot_id",
+          "server_time",
+          "valid_until",
+          "reservation"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "valid",
+              "expired",
+              "configuration_changed",
+              "availability_changed",
+              "target_unavailable"
+            ],
+            "type": "string"
+          },
+          "parking_id": {
+            "type": "string"
+          },
+          "slot_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valid_until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reservation": {
+            "enum": [
+              false
+            ],
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoadPlan": {
+        "required": [
+          "status",
+          "dataset_sha256",
+          "dataset_at",
+          "distance_m",
+          "duration_s",
+          "coordinates",
+          "origin_snap_m",
+          "entrance_snap_m"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "route",
+              "outside_region",
+              "no_route",
+              "no_snap",
+              "osrm_unavailable"
+            ],
+            "type": "string"
+          },
+          "dataset_sha256": {
+            "type": "string"
+          },
+          "dataset_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "distance_m": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "duration_s": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "coordinates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "format": "double"
+              }
+            }
+          },
+          "origin_snap_m": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "entrance_snap_m": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteEntrance": {
+        "required": [
+          "feature_id",
+          "node_id",
+          "road_location",
+          "enabled",
+          "bearing",
+          "bearing_range",
+          "approach",
+          "snap_radius_m"
+        ],
+        "type": "object",
+        "properties": {
+          "feature_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "road_location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "bearing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bearing_range": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "approach": {
+            "enum": [
+              "curb",
+              "unrestricted"
+            ],
+            "type": "string"
+          },
+          "snap_radius_m": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteNode": {
+        "required": [
+          "id",
+          "area_id",
+          "point",
+          "kind",
+          "slot_id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": "string"
+          },
+          "point": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          "kind": {
+            "enum": [
+              "junction",
+              "entrance",
+              "exit",
+              "slot_access",
+              "connection"
+            ],
+            "type": "string"
+          },
+          "slot_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoutePins": {
+        "required": [
+          "map_id",
+          "map_revision",
+          "map_sha256",
+          "configuration_revision",
+          "settings_sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "map_id": {
+            "type": "string"
+          },
+          "map_revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "map_sha256": {
+            "type": "string"
+          },
+          "configuration_revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "settings_sha256": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoutePoint": {
+        "required": [
+          "node_id",
+          "area_id",
+          "frame_id",
+          "level_id",
+          "point"
+        ],
+        "type": "object",
+        "properties": {
+          "node_id": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": "string"
+          },
+          "frame_id": {
+            "type": "string"
+          },
+          "level_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "point": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteRequest": {
+        "required": [
+          "origin"
+        ],
+        "type": "object",
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "slot_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allow_demonstration": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteResponse": {
+        "required": [
+          "parking_id",
+          "status",
+          "pins",
+          "entrance_id",
+          "road",
+          "internal",
+          "server_time",
+          "valid_until",
+          "revalidation_token",
+          "reservation",
+          "guidance"
+        ],
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "route",
+              "entrance_only",
+              "no_approved_entrance",
+              "outside_region",
+              "no_route",
+              "no_snap",
+              "osrm_unavailable"
+            ],
+            "type": "string"
+          },
+          "pins": {
+            "$ref": "#/components/schemas/RoutePins"
+          },
+          "entrance_id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "road": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoadPlan"
+              }
+            ]
+          },
+          "internal": {
+            "$ref": "#/components/schemas/InternalPlan"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valid_until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "revalidation_token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reservation": {
+            "enum": [
+              false
+            ],
+            "type": "boolean",
+            "default": false
+          },
+          "guidance": {
+            "const": "travel_plan_demonstration",
+            "type": "string",
+            "default": "travel_plan_demonstration"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteRevalidation": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoutingCapabilities": {
+        "required": [
+          "parking_id",
+          "pins",
+          "map_url",
+          "status",
+          "entrances",
+          "closed_edges",
+          "graph_sha256",
+          "graph"
+        ],
+        "type": "object",
+        "properties": {
+          "parking_id": {
+            "type": "string"
+          },
+          "pins": {
+            "$ref": "#/components/schemas/RoutePins"
+          },
+          "map_url": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "entrances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteEntrance"
+            }
+          },
+          "closed_edges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "graph_sha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graph": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicRouteGraph"
+              }
             ]
           }
         },

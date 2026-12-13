@@ -645,6 +645,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parkings/{parkingId}/routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["routingCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parkings/{parkingId}/routing/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["planRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parkings/{parkingId}/routing/revalidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revalidateRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -925,6 +973,18 @@ export interface components {
             cameras: components["schemas"]["CameraGrant"][];
             slots: components["schemas"]["SlotGrant"][];
         };
+        InternalPlan: {
+            /** @enum {string} */
+            status: "route" | "no_route" | "no_available_slot" | "missing_calibration" | "unavailable_geometry" | "routing_unavailable" | "not_requested";
+            slot_id: null | string;
+            /** @enum {null|string} */
+            trust_mode: "qualified" | "demonstration" | null;
+            /** Format: double */
+            cost: null | number | string;
+            weight_units: null | string;
+            edges: string[];
+            points: components["schemas"]["RoutePoint"][];
+        };
         Location: {
             /** Format: double */
             longitude: number | string;
@@ -1073,10 +1133,136 @@ export interface components {
             status: "detected" | "inferred" | "operator_approved";
             extrapolated: boolean;
         };
+        PublicRouteEdge: {
+            id: string;
+            from: string;
+            to: string;
+            /** Format: double */
+            cost: number | string;
+            /** @enum {string} */
+            status: "detected" | "inferred" | "operator_approved";
+        };
+        PublicRouteGraph: {
+            weight_units: string;
+            nodes: components["schemas"]["RouteNode"][];
+            edges: components["schemas"]["PublicRouteEdge"][];
+        };
         PublicSlot: {
             parking_id: string;
             id: string;
             label: null | string;
+        };
+        RevalidationResponse: {
+            /** @enum {string} */
+            status: "valid" | "expired" | "configuration_changed" | "availability_changed" | "target_unavailable";
+            parking_id: string;
+            slot_id: null | string;
+            /** Format: date-time */
+            server_time: string;
+            /** Format: date-time */
+            valid_until: null | string;
+            /**
+             * @default false
+             * @enum {boolean}
+             */
+            reservation: false;
+        };
+        RoadPlan: {
+            /** @enum {string} */
+            status: "route" | "outside_region" | "no_route" | "no_snap" | "osrm_unavailable";
+            dataset_sha256: string;
+            /** Format: date-time */
+            dataset_at: string;
+            /** Format: double */
+            distance_m: null | number | string;
+            /** Format: double */
+            duration_s: null | number | string;
+            coordinates: null | (number | string)[][];
+            /** Format: double */
+            origin_snap_m: null | number | string;
+            /** Format: double */
+            entrance_snap_m: null | number | string;
+        };
+        RouteEntrance: {
+            feature_id: string;
+            node_id: null | string;
+            road_location: components["schemas"]["Location"];
+            enabled: boolean;
+            /** Format: int32 */
+            bearing: number | string;
+            /** Format: int32 */
+            bearing_range: number | string;
+            /** @enum {string} */
+            approach: "curb" | "unrestricted";
+            /** Format: double */
+            snap_radius_m: number | string;
+        };
+        RouteNode: {
+            id: string;
+            area_id: string;
+            point: (number | string)[];
+            /** @enum {string} */
+            kind: "junction" | "entrance" | "exit" | "slot_access" | "connection";
+            slot_id: null | string;
+        };
+        RoutePins: {
+            map_id: string;
+            /** Format: int32 */
+            map_revision: number | string;
+            map_sha256: string;
+            /** Format: int32 */
+            configuration_revision: number | string;
+            settings_sha256: string;
+        };
+        RoutePoint: {
+            node_id: string;
+            area_id: string;
+            frame_id: string;
+            level_id: null | string;
+            point: (number | string)[];
+        };
+        RouteRequest: {
+            origin: components["schemas"]["Location"];
+            slot_id?: null | string;
+            /** @default false */
+            allow_demonstration: boolean;
+        };
+        RouteResponse: {
+            parking_id: string;
+            /** @enum {string} */
+            status: "route" | "entrance_only" | "no_approved_entrance" | "outside_region" | "no_route" | "no_snap" | "osrm_unavailable";
+            pins: components["schemas"]["RoutePins"];
+            entrance_id: null | string;
+            road: null | components["schemas"]["RoadPlan"];
+            internal: components["schemas"]["InternalPlan"];
+            /** Format: date-time */
+            server_time: string;
+            /** Format: date-time */
+            valid_until: null | string;
+            revalidation_token: null | string;
+            /**
+             * @default false
+             * @enum {boolean}
+             */
+            reservation: false;
+            /**
+             * @default travel_plan_demonstration
+             * @constant
+             */
+            guidance: "travel_plan_demonstration";
+        };
+        RouteRevalidation: {
+            token: string;
+        };
+        RoutingCapabilities: {
+            parking_id: string;
+            pins: components["schemas"]["RoutePins"];
+            map_url: string;
+            status: string;
+            entrances: components["schemas"]["RouteEntrance"][];
+            closed_edges: string[];
+            graph_sha256: null | string;
+            graph: null | components["schemas"]["PublicRouteGraph"];
         };
         RuntimeBindingDto: {
             parking_id: string;
@@ -6772,6 +6958,218 @@ export interface operations {
             };
             /** @description Precondition Required */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    routingCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015. */
+                parkingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingCapabilities"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    planRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015. */
+                parkingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    revalidateRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015. */
+                parkingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRevalidation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevalidationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

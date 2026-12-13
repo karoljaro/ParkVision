@@ -427,6 +427,9 @@ class Agent:
         )
 
     async def handle(self, command):
+        if command.kind == p.ROUTE:
+            from .routing import handle
+            return await handle(self, command)
         result = p.CommandResult(
             command_id=command.command_id,
             parking_id=command.parking_id,
@@ -439,6 +442,7 @@ class Agent:
                 not command.command_id
                 or len(command.command_id) > 160
                 or command.request
+                or command.HasField("routing")
                 or command.kind not in (p.START, p.STOP, p.RESTART, p.APPLY_CONFIGURATION)
             ):
                 raise SafetyError("unsupported_command")
@@ -529,7 +533,7 @@ class Agent:
             call = self.control_channel.stream_stream(
                 "/parkvision.integration.v1.AgentControl/Connect",
                 request_serializer=p.ControlAgentFrame.SerializeToString,
-                response_deserializer=lambda raw: parse(p.Command, raw),
+                response_deserializer=lambda raw: parse(p.Command, raw, limit=256 * 1024),
             )(timeout=1800)
             self.control_call = call
             workers = set()

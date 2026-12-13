@@ -23,7 +23,7 @@ def channels(config):
     )
     options = [
         ("grpc.max_send_message_length", MESSAGE_LIMIT),
-        ("grpc.max_receive_message_length", 65536),
+        ("grpc.max_receive_message_length", 256 * 1024),
         ("grpc.enable_retries", 0),
     ]
     # Separate HTTP/2 channels: stalled publication writes cannot consume the

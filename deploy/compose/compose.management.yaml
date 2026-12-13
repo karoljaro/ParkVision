@@ -1,7 +1,7 @@
 # Existing monolith only. Apply after compose.yaml + compose.integration.yaml.
 services:
   api:
-    image: localhost/parkvision-local-api:0.4-m4
+    image: localhost/parkvision-local-api:0.4-m5
     environment:
       Management__Enabled: "true"
       Management__Origin: ${PARKVISION_OPERATOR_ORIGIN:?exact HTTPS origin required}

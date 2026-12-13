@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.OpenApi;
 using ParkVision.Api.Modules.Catalog;
 using ParkVision.Api.Modules.Availability;
 using ParkVision.Api.Modules.Management;
+using ParkVision.Api.Modules.Routing;
 namespace ParkVision.Api.Contracts;
 
 public static class OpenApiContract
@@ -11,7 +12,7 @@ public static class OpenApiContract
     public static void Configure(OpenApiOptions o)
     {
         o.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-        o.AddDocumentTransformer((document, context, ct) => { document.Info.Title = "ParkVision API"; document.Info.Version = "0.4-m4"; document.Info.Description = "Implemented public catalog/availability REST/SSE and authenticated Identity/operator configuration workflow. Original artifacts are restricted to assigned operators."; document.Components ??= new OpenApiComponents(); document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>(); document.Components.SecuritySchemes["OperatorSession"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Cookie, Name = "__Host-ParkVision.Session", Description = "ASP.NET Core Identity Secure HttpOnly SameSite=Strict cookie. No public registration. Mutations also require exact Origin and X-CSRF-TOKEN." }; document.Servers = []; return Task.CompletedTask; });
+        o.AddDocumentTransformer((document, context, ct) => { document.Info.Title = "ParkVision API"; document.Info.Version = "0.4-m5"; document.Info.Description = "Implemented catalog, availability, Identity/configuration and M5 road/internal routing. Routes are travel plans, never reservations. Original artifacts are restricted to assigned operators."; document.Components ??= new OpenApiComponents(); document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>(); document.Components.SecuritySchemes["OperatorSession"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Cookie, Name = "__Host-ParkVision.Session", Description = "ASP.NET Core Identity Secure HttpOnly SameSite=Strict cookie. No public registration. Mutations also require exact Origin and X-CSRF-TOKEN." }; document.Servers = []; return Task.CompletedTask; });
         o.AddOperationTransformer(async (op, ctx, ct) =>
         {
             foreach (var parameter in op.Parameters ?? [])
@@ -57,6 +58,19 @@ public static class OpenApiContract
         {
             void Enum(string property, params string[] values) { if (schema.Properties?.TryGetValue(property, out var field) == true && field is OpenApiSchema p) p.Enum = values.Select(x => (JsonNode)JsonValue.Create(x)!).ToList(); }
             void Const(string property, string value) { if (schema.Properties?.TryGetValue(property, out var field) == true && field is OpenApiSchema p) p.Const = value; }
+            if(ctx.JsonTypeInfo.Type==typeof(RouteResponse)){Enum("status","route","entrance_only","no_approved_entrance","outside_region","no_route","no_snap","osrm_unavailable");Const("guidance","travel_plan_demonstration");}
+            if(ctx.JsonTypeInfo.Type==typeof(RouteResponse)||ctx.JsonTypeInfo.Type==typeof(RevalidationResponse))
+            {
+                schema.Required??=new HashSet<string>();schema.Required.Add("reservation");
+                if(schema.Properties?["reservation"] is OpenApiSchema reservation)reservation.Enum=[JsonValue.Create(false)!];
+                if(ctx.JsonTypeInfo.Type==typeof(RouteResponse))schema.Required.Add("guidance");
+            }
+            if(ctx.JsonTypeInfo.Type==typeof(RoadPlan))Enum("status","route","outside_region","no_route","no_snap","osrm_unavailable");
+            if(ctx.JsonTypeInfo.Type==typeof(InternalPlan)){Enum("status","route","no_route","no_available_slot","missing_calibration","unavailable_geometry","routing_unavailable","not_requested");Enum("trust_mode","qualified","demonstration");if(schema.Properties?["trust_mode"] is OpenApiSchema trust)trust.Enum!.Add(null!);}
+            if(ctx.JsonTypeInfo.Type==typeof(RevalidationResponse))Enum("status","valid","expired","configuration_changed","availability_changed","target_unavailable");
+            if(ctx.JsonTypeInfo.Type==typeof(PublicRouteEdge))Enum("status","detected","inferred","operator_approved");
+            if(ctx.JsonTypeInfo.Type==typeof(RouteNode))Enum("kind","junction","entrance","exit","slot_access","connection");
+            if(ctx.JsonTypeInfo.Type==typeof(RouteEntrance))Enum("approach","curb","unrestricted");
             if((ctx.JsonTypeInfo.Type==typeof(DraftDto)||ctx.JsonTypeInfo.Type==typeof(DraftSummary)))Enum("state","draft","approved","catalog_active","awaiting_configuration","reconciling","active","activation_failed","inactive","unavailable","superseded");
             if(ctx.JsonTypeInfo.Type==typeof(DeploymentDto)){Enum("status","awaiting_configuration","reconciling","active","activation_failed","inactive","unavailable","superseded");Enum("catalog_status","active","superseded");}
             if(ctx.JsonTypeInfo.Type==typeof(RuntimePackageRequest)){Enum("mode","offline","paced","rtsp");Enum("source_class","live","demonstration","replay");}

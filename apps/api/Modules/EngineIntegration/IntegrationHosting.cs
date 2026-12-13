@@ -41,7 +41,7 @@ public static class IntegrationHosting
             k.Limits.Http2.MaxStreamsPerConnection = 8;
             k.Limits.MaxConcurrentConnections = Math.Clamp(c.GetValue<int?>("Availability:MaxClients") ?? 2048,1,10000)+160;
         });
-        builder.Services.AddGrpc(o => { o.MaxReceiveMessageSize = 6 * 1024 * 1024; o.MaxSendMessageSize = 65536; o.EnableDetailedErrors = false; o.ResponseCompressionAlgorithm = null; });
+        builder.Services.AddGrpc(o => { o.MaxReceiveMessageSize = 6 * 1024 * 1024; o.MaxSendMessageSize = 256 * 1024; o.EnableDetailedErrors = false; o.ResponseCompressionAlgorithm = null; });
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IntegrationClock>(); builder.Services.AddSingleton<IntegrationDatabase>();
         builder.Services.AddSingleton<IntegrationRuntime>(); builder.Services.AddHostedService(sp => sp.GetRequiredService<IntegrationRuntime>());

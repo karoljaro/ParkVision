@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "kind": "parkvision_spatial_map",
+  "id": "m",
+  "revision": 1,
+  "parkings": [
+    {
+      "id": "A",
+      "name": "Synthetic A"
+    }
+  ],
+  "frames": [
+    {
+      "id": "f",
+      "kind": "metric",
+      "units": "metre",
+      "axes": "x_right_y_up",
+      "reference": "synthetic calibrated frame"
+    }
+  ],
+  "areas": [
+    {
+      "id": "a",
+      "parking_id": "A",
+      "frame_id": "f",
+      "name": "Ground",
+      "level": "0"
+    }
+  ],
+  "slots": [
+    {
+      "parking_id": "A",
+      "id": "s",
+      "label": null
+    }
+  ],
+  "cameras": [],
+  "features": [
+    {
+      "id": "slot",
+      "area_id": "a",
+      "kind": "slot",
+      "shape": "Polygon",
+      "coordinates": [
+        [
+          9,
+          -1
+        ],
+        [
+          11,
+          -1
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          9,
+          1
+        ]
+      ],
+      "slot_id": "s",
+      "orientation_deg": 0,
+      "provenance": {
+        "status": "operator_approved",
+        "method": "synthetic",
+        "source": "unit",
+        "confidence": null,
+        "approval_ref": "unit only",
+        "extrapolated": false
+      }
+    },
+    {
+      "id": "entry-feature",
+      "area_id": "a",
+      "kind": "entrance",
+      "shape": "Point",
+      "coordinates": [
+        [
+          0,
+          0
+        ]
+      ],
+      "slot_id": null,
+      "orientation_deg": null,
+      "provenance": {
+        "status": "operator_approved",
+        "method": "synthetic",
+        "source": "unit",
+        "confidence": null,
+        "approval_ref": "unit only",
+        "extrapolated": false
+      }
+    }
+  ]
+}

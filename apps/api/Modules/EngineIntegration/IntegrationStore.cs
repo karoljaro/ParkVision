@@ -314,6 +314,12 @@ public sealed class IntegrationStore(IntegrationDatabase db, IntegrationRuntime 
     }
     public async Task Sweep(CancellationToken ct)
     {
+        if(runtime.RoutingEnabled)
+        {
+            await using var tx=await db.Begin(ct);
+            await tx.Execute("DELETE FROM engine_integration.control_commands WHERE command_id IN (SELECT command_id FROM engine_integration.control_commands WHERE command_id LIKE 'route-%' AND deadline<clock_timestamp()-interval '1 minute' LIMIT 128)",ct);
+            await tx.Commit();
+        }
         string[] parkings;
         await using (var c = await db.Source.OpenConnectionAsync(ct))
         await using (var cmd = new Npgsql.NpgsqlCommand("SELECT parking_id FROM engine_integration.authority WHERE status<>'fenced' AND LEAST(lease_until,source_until)<=@now ORDER BY parking_id LIMIT 128", c))

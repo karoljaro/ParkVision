@@ -12,7 +12,7 @@ namespace ParkVision.Api.Modules.Catalog;
 public sealed record ParkingSettings(string ParkingId, string TimeZone, string? Address, Location? Location, bool Published);
 public sealed record SectorSettings(string ParkingId, string Id, string Name);
 public sealed record AreaSector(string ParkingId, string AreaId, string SectorId);
-public sealed record ImportPlan(int SchemaVersion, string Audience, string Classification, ParkingSettings[] Parkings, SectorSettings[] Sectors, AreaSector[] AreaSectors);
+public sealed record ImportPlan(int SchemaVersion, string Audience, string Classification, ParkingSettings[] Parkings, SectorSettings[] Sectors, AreaSector[] AreaSectors, ParkVision.Api.Modules.Routing.RoutingConfiguration? Routing = null);
 public static class MapImporter
 {
     public static async Task<string> Import(CatalogDb db, byte[] source, byte[] settings, CancellationToken ct = default, bool authenticated = false)
@@ -87,6 +87,7 @@ public static class MapImporter
         if (plan.Sectors.Select(x => (x.ParkingId, x.Id)).Distinct().Count() != plan.Sectors.Length || plan.AreaSectors.Select(x => (x.ParkingId, x.AreaId)).Distinct().Count() != plan.AreaSectors.Length) throw new InvalidDataException("Duplicate grouping.");
         foreach (var s in plan.Sectors) { DomainId.Validate(s.Id); if (!map.Parkings.Any(p => p.Id == s.ParkingId) || string.IsNullOrEmpty(s.Name)) throw new InvalidDataException("Invalid sector."); }
         foreach (var a in plan.AreaSectors) if (!map.Areas.Any(x => x.Id == a.AreaId && x.ParkingId == a.ParkingId) || !plan.Sectors.Any(x => x.ParkingId == a.ParkingId && x.Id == a.SectorId)) throw new InvalidDataException("Foreign grouping reference.");
+        ParkVision.Api.Modules.Routing.RoutingValidation.Validate(plan.Routing,map);
         foreach (var p in map.Parkings) _ = Project(map, p.Id, plan, WireJson.Hash(source));
         return (map, plan);
     }

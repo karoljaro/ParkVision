@@ -78,3 +78,9 @@ DO $$ DECLARE t text; BEGIN
 END $$;
 DROP POLICY IF EXISTS machine_audit ON management."Audit";
 CREATE POLICY machine_audit ON management."Audit" FOR INSERT TO parkvision_ingest WITH CHECK (true);
+
+-- M5 facade reads only authenticated immutable drafts and approved entrances.
+GRANT SELECT ON management."Drafts",public.access_points TO parkvision_ingest;
+DROP POLICY IF EXISTS machine_routing ON management."Drafts";
+CREATE POLICY machine_routing ON management."Drafts" FOR SELECT TO parkvision_ingest USING (true);
+GRANT DELETE ON engine_integration.control_commands TO parkvision_ingest;

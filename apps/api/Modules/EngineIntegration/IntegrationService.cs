@@ -90,9 +90,10 @@ public sealed partial class IntegrationService(IntegrationStore store, Integrati
             if (!await input.MoveNext(ct) || input.Current.Verified.BodyCase != ControlAgentFrame.BodyOneofCase.Hello) throw StrictWire.Error(StatusCode.InvalidArgument, "control_hello_required");
             var hello = input.Current.Verified.Hello;
             var read = input.MoveNext(ct);
-            var delivered = new HashSet<string>(StringComparer.Ordinal);
+            var delivered = new Dictionary<string,DateTime>(StringComparer.Ordinal);
             while (!ct.IsCancellationRequested)
             {
+                foreach(var id in delivered.Where(x=>x.Value<=clock.Now).Select(x=>x.Key).ToArray())delivered.Remove(id);
                 var pending = new List<Command>();
                 await using (var tx = await db.Begin(ct))
                 {
@@ -105,9 +106,16 @@ public sealed partial class IntegrationService(IntegrationStore store, Integrati
                     if (frame.BodyCase != ControlAgentFrame.BodyOneofCase.Result || frame.Result.Result.Length > 65536) throw StrictWire.Error(StatusCode.InvalidArgument, "command_result_required");
                     var r = frame.Result;
                     var command = await tx.Scalar("SELECT command_wire FROM engine_integration.control_commands WHERE command_id=@p0 AND agent_id=@p1 FOR UPDATE", ct, r.CommandId, hello.AgentId) as byte[];
-                    if (command is null) throw StrictWire.Error(StatusCode.InvalidArgument, "unsolicited_result");
+                    if (command is null)
+                    {
+                        // Stateless M5 requests are pruned after their deadline. A
+                        // late reply must not tear down the shared control stream.
+                        if(r.CommandId.StartsWith("route-",StringComparison.Ordinal)){delivered.Remove(r.CommandId);read=input.MoveNext(ct);continue;}
+                        throw StrictWire.Error(StatusCode.InvalidArgument,"unsolicited_result");
+                    }
                     var sent = Command.Parser.ParseFrom(command);
                     if (r.ParkingId != sent.ParkingId || r.FencingGeneration != sent.FencingGeneration || r.Status is not ("APPLIED" or "REJECTED" or "EXPIRED" or "INDETERMINATE" or "FAILED" or "BUSY")) throw StrictWire.Error(StatusCode.InvalidArgument, "command_result_binding");
+                    if(sent.Kind==CommandKind.Route?(r.Observed is not null||r.Result.Length>0):r.Routing is not null)throw StrictWire.Error(StatusCode.InvalidArgument,"command_result_type");
                     if (r.Status == "BUSY") delivered.Remove(r.CommandId);
                     else
                     {
@@ -132,7 +140,7 @@ public sealed partial class IntegrationService(IntegrationStore store, Integrati
                         await using var targetTx=await db.Begin(ct);await store.Authenticate(targetTx,certificate,hello.AgentId,ct);
                         if(await targetTx.Scalar("SELECT EXISTS(SELECT FROM management.deployment_runtime WHERE command_id=@p0 AND status='reconciling' AND desired_state='running')",ct,command.CommandId) is not true)continue;
                     }
-                    if(delivered.Add(command.CommandId))await output.WriteAsync(command,ct);
+                    if(delivered.TryAdd(command.CommandId,PublicationValidator.Time(command.DeadlineUtc)))await output.WriteAsync(command,ct);
                 }
                 await Task.WhenAny(read, Task.Delay(1000, ct));
             }

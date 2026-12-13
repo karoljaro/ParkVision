@@ -47,6 +47,7 @@ public sealed class IntegrationRuntime(IntegrationDatabase db, IntegrationClock 
     public Guid Instance { get; } = Guid.NewGuid();
     public Guid Epoch { get; } = Guid.ParseExact(config["Integration:InstallationEpoch"] ?? throw new InvalidOperationException("Provision external Integration__InstallationEpoch before ingress."), "D");
     public bool Ready { get; private set; }
+    public bool RoutingEnabled=>config.GetValue<bool>("Routing:Enabled");
     public async Task StartAsync(CancellationToken ct)
     {
         leader = await db.Source.OpenConnectionAsync(ct);

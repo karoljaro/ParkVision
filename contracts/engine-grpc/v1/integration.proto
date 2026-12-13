@@ -49,9 +49,9 @@ message AgentFrame { oneof body { OpenSession open = 1; FrozenPublication public
 message BackendFrame { oneof body { SessionGrant grant = 1; Receipt receipt = 2; LeaseStatus lease = 3; } }
 service PublicationIngest { rpc Connect(stream AgentFrame) returns (stream BackendFrame); }
 message ControlHello { string agent_id = 1; string installation_epoch = 2; }
-message Command { string command_id = 1; string parking_id = 2; string installation_epoch = 3; uint64 fencing_generation = 4; string desired_revision = 5; CommandKind kind = 6; bytes request = 7; string deadline_utc = 8; ConfigurationTarget configuration = 9; }
+message Command { string command_id = 1; string parking_id = 2; string installation_epoch = 3; uint64 fencing_generation = 4; string desired_revision = 5; CommandKind kind = 6; bytes request = 7; string deadline_utc = 8; ConfigurationTarget configuration = 9; RoutingQuery routing = 10; }
 enum CommandKind { COMMAND_KIND_UNSPECIFIED = 0; START = 1; STOP = 2; RESTART = 3; APPLY_CONFIGURATION = 4; ROUTE = 5; }
-message CommandResult { string command_id = 1; string parking_id = 2; uint64 fencing_generation = 3; string status = 4; bytes result = 5; ObservedConfiguration observed = 6; }
+message CommandResult { string command_id = 1; string parking_id = 2; uint64 fencing_generation = 3; string status = 4; bytes result = 5; ObservedConfiguration observed = 6; RoutingResult routing = 7; }
 message ControlAgentFrame { oneof body { ControlHello hello = 1; CommandResult result = 2; } }
 // M2.1: safety operation on the independent control channel, outside publication
 // credits. A grant without withdrawal_supported MUST NOT activate an M2.1 unit.
@@ -86,3 +86,9 @@ message ConfigurationPackage { uint32 schema_version = 1; bytes source_profile_s
 message ConfigurationArtifactRequest { string deployment_id = 1; bytes package_sha256 = 2; uint32 offset = 3; }
 message ConfigurationArtifactChunk { bytes package_sha256 = 1; uint32 offset = 2; uint32 total_bytes = 3; bytes data = 4; }
 message ObservedConfiguration { string deployment_id = 1; bytes package_sha256 = 2; bytes manifest_sha256 = 3; uint32 configuration_revision = 4; Pin map = 5; repeated CameraSession cameras = 6; string agent_session_id = 7; string run_id = 8; uint64 commit_sequence = 9; }
+
+// M5 bounded stateless facade. Map is already installed in the base-wheel Agent.
+// graph_utf8 uses Engine graph schema v1; no paths, URLs or executable payloads.
+message RoutingCandidate { string slot_id = 1; string valid_until_utc = 2; string trust_mode = 3; }
+message RoutingQuery { Pin map = 1; uint32 configuration_revision = 2; bytes settings_sha256 = 3; bytes graph_utf8 = 4; repeated string closed_edges = 5; string start_node = 6; repeated RoutingCandidate candidates = 7; string as_of_utc = 8; }
+message RoutingResult { string status = 1; string slot_id = 2; string trust_mode = 3; repeated string nodes = 4; repeated string edges = 5; double cost = 6; string weight_units = 7; }
