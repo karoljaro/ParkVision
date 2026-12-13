@@ -33,6 +33,12 @@ public sealed class IntegrationStore(IntegrationDatabase db, IntegrationRuntime 
     async Task<IntegrationPolicy> Grant(IntegrationTransaction tx, string agent, string parking, CancellationToken ct)
     {
         var policy = await ScopePolicy(tx, agent, parking, ct);
+        await ValidatePolicy(tx,policy,ct);
+        return policy;
+    }
+    public static async Task ValidatePolicy(IntegrationTransaction tx,IntegrationPolicy policy,CancellationToken ct)
+    {
+        var parking=policy.ParkingId;
         // Immutable M1 catalog is authoritative. Runtime cannot update it.
         var valid = await tx.Scalar("""
             SELECT EXISTS(SELECT 1 FROM public.parkings p JOIN public.map_revisions m ON m."Id"=p."MapId" AND m."Revision"=p."MapRevision"
@@ -59,7 +65,6 @@ public sealed class IntegrationStore(IntegrationDatabase db, IntegrationRuntime 
              SELECT (s->>'authority_camera_id') COLLATE "C" camera_id,(s->>'slot_id') COLLATE "C" slot_id FROM jsonb_array_elements(@p2::jsonb) s WHERE s->>'authority_camera_id' IS NOT NULL)
             SELECT EXISTS(SELECT 1 FROM expected e LEFT JOIN projections p USING(camera_id,slot_id) WHERE p.slot_id IS NULL)
             """,ct,parking,policy.ConfigurationRevision,Json(policy.Slots)) is true)throw StrictWire.Error(StatusCode.FailedPrecondition,"authority_projection_mismatch");
-        return policy;
     }
     static bool Target(Authority a, Guid epoch, Guid instance, string agent, string lease, string session, ulong generation) =>
         a.Epoch == epoch && a.Instance == instance && a.AgentId == agent && a.LeaseId == lease && a.SessionId == session && a.Generation == (decimal)generation && a.Status != "fenced";
@@ -79,6 +84,7 @@ public sealed class IntegrationStore(IntegrationDatabase db, IntegrationRuntime 
         var a = (await Lock(tx, request.ParkingId, ct))!;
         RecheckIdentity(tx);
         var policy = await Grant(tx, request.AgentId, request.ParkingId, ct);
+        await ParkVision.Api.Modules.Management.ConfigurationReconcile.RequireOpen(tx,request,a,ct);
         var resume = request.HasFencingGeneration || request.LeaseId != "" || request.AgentSessionId != "";
         if (resume)
         {

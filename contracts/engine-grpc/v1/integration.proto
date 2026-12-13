@@ -40,7 +40,7 @@ message Receipt {
   Disposition disposition = 7; optional uint64 commit_sequence = 8;
   string code = 9; uint32 retry_after_ms = 10;
 }
-message OpenSession { string agent_id = 1; string parking_id = 2; string installation_epoch = 3; uint32 transport_version = 4; string agent_session_id = 5; string lease_id = 6; optional uint64 fencing_generation = 7; }
+message OpenSession { string agent_id = 1; string parking_id = 2; string installation_epoch = 3; uint32 transport_version = 4; string agent_session_id = 5; string lease_id = 6; optional uint64 fencing_generation = 7; string deployment_id = 8; bytes package_sha256 = 9; uint64 deployment_generation = 10; }
 message SessionGrant { string installation_epoch = 1; string parking_id = 2; string lease_id = 3; uint64 fencing_generation = 4; string agent_session_id = 5; uint32 lease_remaining_ms = 6; uint32 max_inflight_bytes = 7; uint32 max_inflight_messages = 8; bool withdrawal_supported = 9; }
 message Heartbeat { string lease_id = 1; uint64 fencing_generation = 2; string run_id = 3; uint64 heartbeat_sequence = 4; }
 // Correlation prevents a delayed renewal from being timed against a newer send.
@@ -49,9 +49,9 @@ message AgentFrame { oneof body { OpenSession open = 1; FrozenPublication public
 message BackendFrame { oneof body { SessionGrant grant = 1; Receipt receipt = 2; LeaseStatus lease = 3; } }
 service PublicationIngest { rpc Connect(stream AgentFrame) returns (stream BackendFrame); }
 message ControlHello { string agent_id = 1; string installation_epoch = 2; }
-message Command { string command_id = 1; string parking_id = 2; string installation_epoch = 3; uint64 fencing_generation = 4; string desired_revision = 5; CommandKind kind = 6; bytes request = 7; string deadline_utc = 8; }
+message Command { string command_id = 1; string parking_id = 2; string installation_epoch = 3; uint64 fencing_generation = 4; string desired_revision = 5; CommandKind kind = 6; bytes request = 7; string deadline_utc = 8; ConfigurationTarget configuration = 9; }
 enum CommandKind { COMMAND_KIND_UNSPECIFIED = 0; START = 1; STOP = 2; RESTART = 3; APPLY_CONFIGURATION = 4; ROUTE = 5; }
-message CommandResult { string command_id = 1; string parking_id = 2; uint64 fencing_generation = 3; string status = 4; bytes result = 5; }
+message CommandResult { string command_id = 1; string parking_id = 2; uint64 fencing_generation = 3; string status = 4; bytes result = 5; ObservedConfiguration observed = 6; }
 message ControlAgentFrame { oneof body { ControlHello hello = 1; CommandResult result = 2; } }
 // M2.1: safety operation on the independent control channel, outside publication
 // credits. A grant without withdrawal_supported MUST NOT activate an M2.1 unit.
@@ -74,4 +74,15 @@ message WithdrawalReceipt {
 service AgentControl {
   rpc Connect(stream ControlAgentFrame) returns (stream Command);
   rpc Withdraw(WithdrawRequest) returns (WithdrawalReceipt);
+  rpc GetConfigurationArtifact(ConfigurationArtifactRequest) returns (ConfigurationArtifactChunk);
 }
+
+// M4: bounded immutable configuration artifacts. No URLs, executable content,
+// source credentials or remote filesystem paths are accepted by this contract.
+message ConfigurationTarget { string deployment_id = 1; bytes package_sha256 = 2; uint32 configuration_revision = 3; }
+message ConfigurationCamera { CameraKey camera = 1; Pin configuration = 2; string configuration_kind = 3; string trust_mode = 4; bytes configuration_utf8 = 5; }
+message SlotAuthority { string slot_id = 1; string camera_id = 2; }
+message ConfigurationPackage { uint32 schema_version = 1; bytes source_profile_sha256 = 2; Pin map = 3; bytes map_utf8 = 4; string mode = 5; SourceClass source_class = 6; repeated ConfigurationCamera cameras = 7; repeated SlotAuthority authorities = 8; }
+message ConfigurationArtifactRequest { string deployment_id = 1; bytes package_sha256 = 2; uint32 offset = 3; }
+message ConfigurationArtifactChunk { bytes package_sha256 = 1; uint32 offset = 2; uint32 total_bytes = 3; bytes data = 4; }
+message ObservedConfiguration { string deployment_id = 1; bytes package_sha256 = 2; bytes manifest_sha256 = 3; uint32 configuration_revision = 4; Pin map = 5; repeated CameraSession cameras = 6; string agent_session_id = 7; string run_id = 8; uint64 commit_sequence = 9; }

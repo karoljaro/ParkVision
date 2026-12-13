@@ -3,8 +3,8 @@
 from .files import SafetyError
 
 
-def parse(cls, raw):
-    if len(raw) > 65536:
+def parse(cls, raw, *, limit=65536):
+    if len(raw) > limit:
         raise SafetyError("response_size")
 
     def varint(raw, pos):

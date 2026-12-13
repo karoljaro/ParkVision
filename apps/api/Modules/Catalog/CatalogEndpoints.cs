@@ -46,7 +46,8 @@ public static class CatalogEndpoints
         }
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var query = Published(db, options);
-        var revision = WireJson.Hash(WireJson.Bytes(await query.OrderBy(p => p.Id).Select(p => new { p.Id, p.Name, p.ConfigurationRevision, p.MapId, p.MapRevision, p.Audience, p.TimeZone, p.Address }).ToArrayAsync(ct)));
+        var catalogPins = await query.OrderBy(p => p.Id).Select(p => new { p.Id, p.Name, p.ConfigurationRevision, p.MapId, p.MapRevision, p.Audience, p.TimeZone, p.Address, p.Location }).ToArrayAsync(ct);
+        var revision = WireJson.Hash(WireJson.Bytes(catalogPins.Select(p => new { p.Id, p.Name, p.ConfigurationRevision, p.MapId, p.MapRevision, p.Audience, p.TimeZone, p.Address, Longitude = p.Location?.X, Latitude = p.Location?.Y }).ToArray()));
         if (after is not null && after.CatalogVersion != revision) return Results.Problem(statusCode: 409, title: "cursor_reset_required");
         if (bounds is not null) { var minX = bounds[0]; var minY = bounds[1]; var maxX = bounds[2]; var maxY = bounds[3]; query = db.Parkings.FromSql($"SELECT * FROM parkings WHERE \"Location\" IS NOT NULL AND ST_Y(\"Location\"::geometry)>={minY} AND ST_Y(\"Location\"::geometry)<={maxY} AND (({minX}<={maxX} AND ST_X(\"Location\"::geometry)>={minX} AND ST_X(\"Location\"::geometry)<={maxX}) OR ({minX}>{maxX} AND (ST_X(\"Location\"::geometry)>={minX} OR ST_X(\"Location\"::geometry)<={maxX})))").AsNoTracking().Where(p => p.Published && p.Audience == options.Audience); }
         if (q is not null) { var pattern = "%" + q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"; query = query.Where(p => EF.Functions.ILike(p.Name, pattern, "\\")); }

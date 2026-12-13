@@ -2,7 +2,7 @@
 # Provision migrations, roles, epoch, catalog and enrollment before enabling ingress.
 services:
   api:
-    image: localhost/parkvision-local-api:0.4-m3
+    image: localhost/parkvision-local-api:0.4-m4
     environment:
       Integration__Enabled: "true"
       Operations__Port: "9091"
@@ -23,6 +23,6 @@ services:
       - ${PARKVISION_TLS_DIRECTORY:?readable PEM directory required}:/run/parkvision-tls:ro,Z
       - ${PARKVISION_CLOCK_DIRECTORY:?externally maintained clock proof directory required}:/run/parkvision-clock:ro,Z
   migrate:
-    image: localhost/parkvision-local-api:0.4-m3
+    image: localhost/parkvision-local-api:0.4-m4
     environment:
       ConnectionStrings__IntegrationAdmin: "Host=db;Database=parkvision;Username=postgres;Password=${POSTGRES_PASSWORD}"

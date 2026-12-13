@@ -7,7 +7,7 @@ using ParkVision.Integration.V1;
 namespace ParkVision.Api.Modules.EngineIntegration;
 
 // Custom request marshallers retain exact bytes and reject duplicate fields before generated parsing.
-public sealed class IntegrationService(IntegrationStore store, IntegrationDatabase db, IntegrationClock clock, ILogger<IntegrationService> logger, IHostApplicationLifetime lifetime)
+public sealed partial class IntegrationService(IntegrationStore store, IntegrationDatabase db, IntegrationClock clock, ILogger<IntegrationService> logger, IHostApplicationLifetime lifetime)
 {
     static readonly SemaphoreSlim Streams = new(128, 128);
     static readonly SemaphoreSlim Validation = new(8, 8);
@@ -114,15 +114,26 @@ public sealed class IntegrationService(IntegrationStore store, IntegrationDataba
                         var previous = await tx.Scalar("SELECT result_wire FROM engine_integration.control_commands WHERE command_id=@p0", ct, r.CommandId) as byte[];
                         if (previous is not null && !previous.AsSpan().SequenceEqual(r.ToByteArray())) throw StrictWire.Error(StatusCode.AlreadyExists, "command_result_conflict");
                         await tx.Execute("UPDATE engine_integration.control_commands SET result_wire=COALESCE(result_wire,@p1) WHERE command_id=@p0", ct, r.CommandId, r.ToByteArray());
+                        await ParkVision.Api.Modules.Management.ConfigurationReconcile.Complete(tx,sent,r,hello.AgentId,clock.Now,ct);
                     }
                     await tx.Commit(); delivered.Remove(r.CommandId); read = input.MoveNext(ct); continue;
                 }
-                await using (var cmd = tx.Command("SELECT command_wire FROM engine_integration.control_commands WHERE agent_id=@p0 AND result_wire IS NULL AND deadline>@p1 ORDER BY created_at LIMIT 4", hello.AgentId, clock.Now))
+                var managed=await tx.Scalar("SELECT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='management' AND c.relname='deployment_runtime')",ct) is true;
+                var predicate=managed?" AND (deployment_id IS NULL OR EXISTS(SELECT FROM management.deployment_runtime r JOIN management.\"Deployments\" d ON d.\"Id\"=r.deployment_id JOIN public.parkings p ON p.\"Id\"=r.parking_id AND p.\"ConfigurationRevision\"=d.\"ConfigurationRevision\" WHERE r.command_id=c.command_id AND r.status='reconciling' AND r.desired_state='running'))":"";
+                await using (var cmd = tx.Command("SELECT command_wire FROM engine_integration.control_commands c WHERE agent_id=@p0 AND result_wire IS NULL AND deadline>@p1"+predicate+" ORDER BY created_at LIMIT 4", hello.AgentId, clock.Now))
                 await using (var reader = await cmd.ExecuteReaderAsync(ct)) while (await reader.ReadAsync(ct)) pending.Add(Command.Parser.ParseFrom((byte[])reader[0]));
                 // Release DB locks before waiting on a slow client.
                 await tx.Commit();
                 }
-                foreach (var command in pending) if (delivered.Add(command.CommandId)) await output.WriteAsync(command, ct);
+                foreach (var command in pending)
+                {
+                    if(command.Kind==CommandKind.ApplyConfiguration)
+                    {
+                        await using var targetTx=await db.Begin(ct);await store.Authenticate(targetTx,certificate,hello.AgentId,ct);
+                        if(await targetTx.Scalar("SELECT EXISTS(SELECT FROM management.deployment_runtime WHERE command_id=@p0 AND status='reconciling' AND desired_state='running')",ct,command.CommandId) is not true)continue;
+                    }
+                    if(delivered.Add(command.CommandId))await output.WriteAsync(command,ct);
+                }
                 await Task.WhenAny(read, Task.Delay(1000, ct));
             }
         }
@@ -141,6 +152,7 @@ public class AgentControlService(IntegrationService service)
 {
     public virtual Task Connect(IAsyncStreamReader<Incoming<ControlAgentFrame>> input, IServerStreamWriter<Command> output, ServerCallContext context) => service.Control(input, output, context);
     public virtual Task<WithdrawalReceipt> Withdraw(Incoming<WithdrawRequest> request, ServerCallContext context) => service.Withdraw(request, context);
+    public virtual Task<ConfigurationArtifactChunk> GetConfigurationArtifact(Incoming<ConfigurationArtifactRequest> request,ServerCallContext context)=>service.GetConfigurationArtifact(request,context);
 }
 public static class IntegrationBinding
 {
@@ -154,6 +166,7 @@ public static class IntegrationBinding
     public static void BindControl(ServiceBinderBase binder, AgentControlService? service)
     {
         binder.AddMethod(new Method<Incoming<ControlAgentFrame>, Command>(MethodType.DuplexStreaming, "parkvision.integration.v1.AgentControl", "Connect", Input(ControlAgentFrame.Parser, ControlAgentFrame.Descriptor, 65536), Output(Command.Parser)), service is null ? null : service.Connect);
+        binder.AddMethod(new Method<Incoming<ConfigurationArtifactRequest>, ConfigurationArtifactChunk>(MethodType.Unary,"parkvision.integration.v1.AgentControl","GetConfigurationArtifact",Input(ConfigurationArtifactRequest.Parser,ConfigurationArtifactRequest.Descriptor,65536),Output(ConfigurationArtifactChunk.Parser)),service is null?null:service.GetConfigurationArtifact);
         binder.AddMethod(new Method<Incoming<WithdrawRequest>, WithdrawalReceipt>(MethodType.Unary, "parkvision.integration.v1.AgentControl", "Withdraw", Input(WithdrawRequest.Parser, WithdrawRequest.Descriptor, 65536), Output(WithdrawalReceipt.Parser)), service is null ? null : service.Withdraw);
     }
 }

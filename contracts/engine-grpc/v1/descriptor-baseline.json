@@ -238,6 +238,14 @@
           "optional": false,
           "type": 9,
           "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "configuration",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.ConfigurationTarget"
         }
       },
       "reserved_names": [],
@@ -283,6 +291,228 @@
           "oneof": null,
           "optional": false,
           "type": 12,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "observed",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.ObservedConfiguration"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ConfigurationArtifactChunk": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "package_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "offset",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "total_bytes",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "data",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ConfigurationArtifactRequest": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "deployment_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "package_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "offset",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ConfigurationCamera": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "camera",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.CameraKey"
+        },
+        "2": {
+          "label": 1,
+          "name": "configuration",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Pin"
+        },
+        "3": {
+          "label": 1,
+          "name": "configuration_kind",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "trust_mode",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "configuration_utf8",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ConfigurationPackage": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "schema_version",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "source_profile_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "map",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Pin"
+        },
+        "4": {
+          "label": 1,
+          "name": "map_utf8",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "mode",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "6": {
+          "label": 1,
+          "name": "source_class",
+          "oneof": null,
+          "optional": false,
+          "type": 14,
+          "type_name": ".parkvision.integration.v1.SourceClass"
+        },
+        "7": {
+          "label": 3,
+          "name": "cameras",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.ConfigurationCamera"
+        },
+        "8": {
+          "label": 3,
+          "name": "authorities",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.SlotAuthority"
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
+    "parkvision.integration.v1.ConfigurationTarget": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "deployment_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "package_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "configuration_revision",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
           "type_name": ""
         }
       },
@@ -453,6 +683,84 @@
       "reserved_names": [],
       "reserved_ranges": []
     },
+    "parkvision.integration.v1.ObservedConfiguration": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "deployment_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "package_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "3": {
+          "label": 1,
+          "name": "manifest_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
+          "type_name": ""
+        },
+        "4": {
+          "label": 1,
+          "name": "configuration_revision",
+          "oneof": null,
+          "optional": false,
+          "type": 13,
+          "type_name": ""
+        },
+        "5": {
+          "label": 1,
+          "name": "map",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.Pin"
+        },
+        "6": {
+          "label": 3,
+          "name": "cameras",
+          "oneof": null,
+          "optional": false,
+          "type": 11,
+          "type_name": ".parkvision.integration.v1.CameraSession"
+        },
+        "7": {
+          "label": 1,
+          "name": "agent_session_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "8": {
+          "label": 1,
+          "name": "run_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "commit_sequence",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
     "parkvision.integration.v1.OpenSession": {
       "fields": {
         "1": {
@@ -461,6 +769,14 @@
           "oneof": null,
           "optional": false,
           "type": 9,
+          "type_name": ""
+        },
+        "10": {
+          "label": 1,
+          "name": "deployment_generation",
+          "oneof": null,
+          "optional": false,
+          "type": 4,
           "type_name": ""
         },
         "2": {
@@ -509,6 +825,22 @@
           "oneof": "_fencing_generation",
           "optional": true,
           "type": 4,
+          "type_name": ""
+        },
+        "8": {
+          "label": 1,
+          "name": "deployment_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "9": {
+          "label": 1,
+          "name": "package_sha256",
+          "oneof": null,
+          "optional": false,
+          "type": 12,
           "type_name": ""
         }
       },
@@ -875,6 +1207,28 @@
       "reserved_names": [],
       "reserved_ranges": []
     },
+    "parkvision.integration.v1.SlotAuthority": {
+      "fields": {
+        "1": {
+          "label": 1,
+          "name": "slot_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        },
+        "2": {
+          "label": 1,
+          "name": "camera_id",
+          "oneof": null,
+          "optional": false,
+          "type": 9,
+          "type_name": ""
+        }
+      },
+      "reserved_names": [],
+      "reserved_ranges": []
+    },
     "parkvision.integration.v1.SourceEvent": {
       "fields": {
         "1": {
@@ -1053,6 +1407,12 @@
         ".parkvision.integration.v1.Command",
         true,
         true
+      ],
+      "GetConfigurationArtifact": [
+        ".parkvision.integration.v1.ConfigurationArtifactRequest",
+        ".parkvision.integration.v1.ConfigurationArtifactChunk",
+        false,
+        false
       ],
       "Withdraw": [
         ".parkvision.integration.v1.WithdrawRequest",

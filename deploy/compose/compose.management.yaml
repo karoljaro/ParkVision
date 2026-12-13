@@ -1,0 +1,15 @@
+# Existing monolith only. Apply after compose.yaml + compose.integration.yaml.
+services:
+  api:
+    image: localhost/parkvision-local-api:0.4-m4
+    environment:
+      Management__Enabled: "true"
+      Management__Origin: ${PARKVISION_OPERATOR_ORIGIN:?exact HTTPS origin required}
+      Management__HttpsPort: "8443"
+      Management__BindAddress: "0.0.0.0"
+      Management__Certificate: /run/parkvision-operator-tls/server.crt
+      Management__PrivateKey: /run/parkvision-operator-tls/server.key
+      ConnectionStrings__Management: "Host=db;Database=parkvision;Username=parkvision_operator;Password=${PARKVISION_OPERATOR_PASSWORD:?private operator-role password required}"
+    ports: ["127.0.0.1:${PARKVISION_OPERATOR_PORT:-8443}:8443"]
+    volumes:
+      - ${PARKVISION_OPERATOR_TLS_DIRECTORY:?readable PEM directory required}:/run/parkvision-operator-tls:ro,Z

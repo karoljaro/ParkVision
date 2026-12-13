@@ -165,6 +165,8 @@ class Publication:
         self.inflight = {}
         self.received_run = None
         self.received_index = -1
+        self.committed_envelope = None
+        self.committed_sequence = None
         self.write_lock = asyncio.Lock()
         self.heartbeat_sequence = 0
         self.run_id = ""
@@ -182,6 +184,9 @@ class Publication:
             parking_id=self.unit.parking,
             installation_epoch=self.config["installation_epoch"],
             transport_version=1,
+            deployment_id=self.unit.deployment_id,
+            package_sha256=self.unit.package_sha256,
+            deployment_generation=self.unit.deployment_generation,
         )
         if old is not None:
             if time.monotonic() >= self.deadline:
@@ -223,6 +228,8 @@ class Publication:
         self.inflight.clear()
         self.received_run = None
         self.received_index = -1
+        self.committed_envelope = None
+        self.committed_sequence = None
         self.heartbeat_sent.clear()
         return g
 
@@ -293,6 +300,8 @@ class Publication:
                 await asyncio.to_thread(
                     self.spool.ack, seq, digest, receipt.SerializeToString()
                 )
+                self.committed_envelope = envelope
+                self.committed_sequence = receipt.commit_sequence
                 del self.inflight[key]
             else:
                 raise SafetyError("unexpected_backend_frame")

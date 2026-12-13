@@ -353,6 +353,7 @@ class UnitRunner:
             self.expected_generation = (
                 generation if kind == p.START and self.phase == "stopped" else None
             )
+            self.reset.clear()
             self.enabled = True
             # Lifecycle acceptance; source qualification remains owned by Engine.
             while self.phase not in {"running"}:
@@ -365,6 +366,7 @@ class UnitRunner:
 class Agent:
     def __init__(self, config, units, *, spool=None):
         self.config, self.units = config, units
+        self.profiles = {u.parking: u for u in units}
         self.spool = spool if spool is not None else Spool(config["state"])
         self.publication_channel, self.control_channel = channels(config)
         self.clock = Clock(config["clock_proof"])
@@ -437,15 +439,20 @@ class Agent:
                 not command.command_id
                 or len(command.command_id) > 160
                 or command.request
-                or command.kind not in (p.START, p.STOP, p.RESTART)
+                or command.kind not in (p.START, p.STOP, p.RESTART, p.APPLY_CONFIGURATION)
             ):
                 raise SafetyError("unsupported_command")
             runner = self.runners.get(command.parking_id)
+            managed_stop = (command.kind == p.STOP and command.HasField("configuration")
+                and command.configuration.configuration_revision > 0
+                and len(command.configuration.package_sha256) == 32
+                and command.desired_revision == command.configuration.package_sha256.hex())
             if (
                 command.installation_epoch != self.config["installation_epoch"]
                 or runner is None
                 or runner.recovery_blocked
-                or command.desired_revision != runner.unit.manifest_hash
+                or (command.kind != p.APPLY_CONFIGURATION and not managed_stop and command.desired_revision != runner.unit.manifest_hash
+                    and not (command.kind == p.STOP and command.desired_revision == runner.unit.package_sha256.hex()))
             ):
                 raise SafetyError("command_scope_pin")
             fresh, stored = await asyncio.to_thread(
@@ -468,25 +475,28 @@ class Agent:
             remaining = (
                 utc(command.deadline_utc).timestamp() - time.time() - uncertainty / 1000
             )
-            if not 0 < remaining <= 60:
+            if not 0 < remaining <= (180 if command.kind == p.APPLY_CONFIGURATION else 60):
                 raise SafetyError("command_deadline")
             if command.kind == p.START and runner.phase == "withdrawing":
                 raise SafetyError("unit_withdrawing")
             grant = runner.publication.grant if runner.publication else None
             if grant is None:
-                if command.kind != p.START or runner.phase != "stopped":
+                if command.kind != p.APPLY_CONFIGURATION and not (managed_stop and runner.phase == "stopped") and (command.kind != p.START or runner.phase != "stopped"):
                     raise SafetyError("command_requires_authority")
-            elif command.fencing_generation != grant.fencing_generation:
+            elif command.kind != p.APPLY_CONFIGURATION and (command.fencing_generation < grant.fencing_generation if managed_stop else command.fencing_generation != grant.fencing_generation):
                 raise SafetyError("command_fence")
             try:
-                if command.kind in (p.START, p.RESTART):
+                if command.kind in (p.START, p.RESTART, p.APPLY_CONFIGURATION):
                     runner.start_deadline = time.monotonic() + remaining
-                await asyncio.wait_for(
-                    runner.command(command.kind, command.fencing_generation), remaining
-                )
+                if command.kind == p.APPLY_CONFIGURATION:
+                    from .configuration_reconcile import apply
+                    observed = await asyncio.wait_for(apply(self, runner, command), remaining)
+                    result.observed.CopyFrom(observed)
+                else:
+                    await asyncio.wait_for(runner.command(command.kind, command.fencing_generation), remaining)
                 runner.start_deadline = None
                 result.status = "APPLIED"
-            except (SafetyError, TimeoutError):
+            except (SafetyError, TimeoutError, OSError, grpc.aio.AioRpcError):
                 runner.enabled = False
                 runner.reset.set()
                 result.status = "FAILED"

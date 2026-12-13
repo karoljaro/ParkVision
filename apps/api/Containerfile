@@ -5,7 +5,7 @@ COPY apps/api/ apps/api/
 COPY contracts/engine-grpc/ contracts/engine-grpc/
 RUN dotnet restore apps/api/ParkVision.Api.csproj --locked-mode
 RUN dotnet publish apps/api/ParkVision.Api.csproj -c Release --no-restore -o /app
-FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute@sha256:3723d866fb35d0169bb7725184bd20cffe7dc90f0a20c24669db0086b53fbabc
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute@sha256:00a6b8139c9ac05758bf489c7b7514dd1dc72ad3ff101854f0aef8acf142b827
 WORKDIR /app
 COPY --from=build /app .
 RUN mkdir -p /home/app/keys && chown $APP_UID:$APP_UID /home/app/keys

@@ -262,7 +262,8 @@ public class CatalogTests(CatalogFixture f) : IClassFixture<CatalogFixture>
     [Fact]
     public async Task NoAnonymousMutationAndAvailabilityDefaultsToUnknown()
     {
-        foreach (var path in new[] { "/api/v1/parkings", "/api/v1/admin/parkings", ParkingPath(CatalogFixture.Pid) + "/drafts" }) Assert.Contains((await f.Client.PostAsync(path, new StringContent("{}"))).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        foreach (var path in new[] { "/api/v1/parkings", ParkingPath(CatalogFixture.Pid) + "/drafts" }) Assert.Contains((await f.Client.PostAsync(path, new StringContent("{}"))).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,(await f.Client.PostAsync("/api/v1/admin/parkings",new StringContent("{}"))).StatusCode); // M4 disabled in this catalog-only host.
         var availability=await f.Client.GetAsync(ParkingPath(CatalogFixture.Pid) + "/availability");availability.EnsureSuccessStatusCode();
         var snapshot=Json(await availability.Content.ReadAsStringAsync());Assert.Equal(0,snapshot.GetProperty("counts").GetProperty("free").GetInt32());
         Assert.All(snapshot.GetProperty("slots").EnumerateArray(),s=>Assert.False(s.GetProperty("qualified").GetBoolean()));

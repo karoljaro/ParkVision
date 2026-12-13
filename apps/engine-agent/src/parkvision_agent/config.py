@@ -33,6 +33,10 @@ class Unit:
     engine_python: str
     policy: SourcePolicy | None = None
 
+    deployment_id: str = ""
+    package_sha256: bytes = b""
+    deployment_generation: int = 0
+
     def verify(self):
         if self.policy is None:
             raise SafetyError("deployment_policy_missing")
@@ -72,71 +76,65 @@ def load(path):
     for row in doc["units"]:
         if set(row) != {"parking_id", "manifest", "engine_python"}:
             raise SafetyError("unit_fields")
-        parking = domain_id(row["parking_id"], "parking")
-        path, raw = pin(row["manifest"])
-        m = loads(raw)
-        if m.get("mode") not in {"offline", "paced", "rtsp"}:
-            raise SafetyError("deployment_mode")
-        map_path, map_raw = pin(m["map"])
-        spatial = loads(map_raw)
-        validate_map(spatial)
-        if len(spatial["parkings"]) != 1 or spatial["parkings"][0]["id"] != parking:
-            raise SafetyError("exactly_one_parking_required")
-        keys = {(parking, c["camera_id"]) for c in spatial["cameras"]}
-        if keys != {(parking, c["camera_id"]) for c in m["cameras"]}:
-            raise SafetyError("manifest_camera_set")
-        for c in m["cameras"]:
-            cp, craw = pin({k: v for k, v in c["configuration"].items() if k != "kind"})
-            if c.get("integrity"):
-                pin(c["integrity"])
-            if c["trust_mode"] not in {"qualified", "demonstration"}:
-                raise SafetyError("trust_mode")
-            if c["source"]["kind"] != ("rtsp" if m["mode"] == "rtsp" else "video"):
-                raise SafetyError("deployment_source_kind")
-            if c["trust_mode"] == "qualified" and (
-                c["configuration"]["kind"] != "approved"
-                or not load_configuration(cp).is_approved
-            ):
-                raise SafetyError("deployment_unapproved_configuration")
-            spatial_camera = next(
-                x for x in spatial["cameras"] if x["camera_id"] == c["camera_id"]
-            )
-            if spatial_camera["configuration_sha256"] != sha256(craw).hexdigest():
-                raise SafetyError("configuration_map_pin")
-        authorities = {}
-        slots = {s["id"] for s in spatial["slots"]}
-        for authority in m["authorities"]:
-            slot = authority["slot_id"]
-            if (
-                authority["parking_id"] != parking
-                or slot not in slots
-                or (parking, authority["camera_id"]) not in keys
-                or slot in authorities
-            ):
-                raise SafetyError("deployment_authority")
-            authorities[slot] = authority["camera_id"]
-        policy = SourcePolicy(
-            m["mode"],
-            tuple(
-                CameraPolicy(c["camera_id"], c["trust_mode"], c["source"]["kind"])
-                for c in m["cameras"]
-            ),
-            tuple(sorted(authorities.items())),
-        )
-        exe = Path(row["engine_python"])
-        if not exe.is_absolute() or not exe.is_file() or not os.access(exe, os.X_OK):
-            raise SafetyError("engine_interpreter")
-        units.append(
-            Unit(
-                parking,
-                path,
-                sha256(raw).hexdigest(),
-                spatial,
-                sha256(map_raw).digest(),
-                str(exe),
-                policy,
-            )
-        )
+        units.append(load_unit(row))
     if len({u.parking for u in units}) != len(units):
         raise SafetyError("duplicate_parking")
     return doc, units
+
+
+def load_unit(row):
+    parking = domain_id(row["parking_id"], "parking")
+    path, raw = pin(row["manifest"])
+    m = loads(raw)
+    if m.get("mode") not in {"offline", "paced", "rtsp"}:
+        raise SafetyError("deployment_mode")
+    map_path, map_raw = pin(m["map"])
+    spatial = loads(map_raw)
+    validate_map(spatial)
+    if len(spatial["parkings"]) != 1 or spatial["parkings"][0]["id"] != parking:
+        raise SafetyError("exactly_one_parking_required")
+    keys = {(parking, c["camera_id"]) for c in spatial["cameras"]}
+    if keys != {(parking, c["camera_id"]) for c in m["cameras"]}:
+        raise SafetyError("manifest_camera_set")
+    for c in m["cameras"]:
+        cp, craw = pin({k: v for k, v in c["configuration"].items() if k != "kind"})
+        if c.get("integrity"):
+            pin(c["integrity"])
+        if c["trust_mode"] not in {"qualified", "demonstration"}:
+            raise SafetyError("trust_mode")
+        if c["source"]["kind"] != ("rtsp" if m["mode"] == "rtsp" else "video"):
+            raise SafetyError("deployment_source_kind")
+        if c["trust_mode"] == "qualified" and (
+            c["configuration"]["kind"] != "approved"
+            or not load_configuration(cp).is_approved
+        ):
+            raise SafetyError("deployment_unapproved_configuration")
+        spatial_camera = next(
+            x for x in spatial["cameras"] if x["camera_id"] == c["camera_id"]
+        )
+        if spatial_camera["configuration_sha256"] != sha256(craw).hexdigest():
+            raise SafetyError("configuration_map_pin")
+    authorities = {}
+    slots = {s["id"] for s in spatial["slots"]}
+    for authority in m["authorities"]:
+        slot = authority["slot_id"]
+        if (
+            authority["parking_id"] != parking
+            or slot not in slots
+            or (parking, authority["camera_id"]) not in keys
+            or slot in authorities
+        ):
+            raise SafetyError("deployment_authority")
+        authorities[slot] = authority["camera_id"]
+    policy = SourcePolicy(
+        m["mode"],
+        tuple(
+            CameraPolicy(c["camera_id"], c["trust_mode"], c["source"]["kind"])
+            for c in m["cameras"]
+        ),
+        tuple(sorted(authorities.items())),
+    )
+    exe = Path(row["engine_python"])
+    if not exe.is_absolute() or not exe.is_file() or not os.access(exe, os.X_OK):
+        raise SafetyError("engine_interpreter")
+    return Unit(parking,path,sha256(raw).hexdigest(),spatial,sha256(map_raw).digest(),str(exe),policy)

@@ -15,23 +15,19 @@ public sealed record AreaSector(string ParkingId, string AreaId, string SectorId
 public sealed record ImportPlan(int SchemaVersion, string Audience, string Classification, ParkingSettings[] Parkings, SectorSettings[] Sectors, AreaSector[] AreaSectors);
 public static class MapImporter
 {
-    public static async Task<string> Import(CatalogDb db, byte[] source, byte[] settings, CancellationToken ct = default)
+    public static async Task<string> Import(CatalogDb db, byte[] source, byte[] settings, CancellationToken ct = default, bool authenticated = false)
     {
-        var map = SourceMap.Read(source); using var planDoc = WireJson.Parse(settings, 65536); var plan = JsonSerializer.Deserialize<ImportPlan>(settings, WireJson.Options) ?? throw new InvalidDataException("Missing import settings.");
-        // Package 1 has no authenticated approval path. Local import cannot invent live approval.
-        if (plan.SchemaVersion != 1 || plan.Audience != "demonstration" || plan.Classification is not ("recorded_demonstration" or "synthetic_fixture") || !plan.Parkings.Select(x => x.ParkingId).Order().SequenceEqual(map.Parkings.Select(x => x.Id).Order())) throw new InvalidDataException("Explicit complete demonstration settings required.");
-        foreach (var p in plan.Parkings) { if ((!p.TimeZone.Contains('/') && p.TimeZone != "UTC") || !TimeZoneInfo.TryFindSystemTimeZoneById(p.TimeZone, out _)) throw new InvalidDataException("IANA timezone required."); if (p.Location is { } l && (!double.IsFinite(l.Longitude) || !double.IsFinite(l.Latitude) || l.Longitude is < -180 or > 180 || l.Latitude is < -90 or > 90)) throw new InvalidDataException("Invalid catalog location."); }
-        if (plan.Sectors.Select(x => (x.ParkingId, x.Id)).Distinct().Count() != plan.Sectors.Length || plan.AreaSectors.Select(x => (x.ParkingId, x.AreaId)).Distinct().Count() != plan.AreaSectors.Length) throw new InvalidDataException("Duplicate grouping.");
-        foreach (var s in plan.Sectors) { DomainId.Validate(s.Id); if (!map.Parkings.Any(p => p.Id == s.ParkingId) || string.IsNullOrEmpty(s.Name)) throw new InvalidDataException("Invalid sector."); }
-        foreach (var a in plan.AreaSectors) if (!map.Areas.Any(x => x.Id == a.AreaId && x.ParkingId == a.ParkingId) || !plan.Sectors.Any(x => x.ParkingId == a.ParkingId && x.Id == a.SectorId)) throw new InvalidDataException("Foreign grouping reference.");
+        var (map, plan) = Validate(source, settings, authenticated);
         var sha = WireJson.Hash(source); var planHash = WireJson.Hash(settings);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var ownsTransaction = db.Database.CurrentTransaction is null;
+        await using var owned = ownsTransaction ? await db.Database.BeginTransactionAsync(ct) : null;
+        var tx = db.Database.CurrentTransaction!;
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(1347833137)", ct);
         var existing = await db.Maps.SingleOrDefaultAsync(x => x.Id == map.Id && x.Revision == map.Revision, ct);
         if (existing is not null)
         {
             if (existing.SourceSha256 != sha || !existing.SourceBytes.SequenceEqual(source) || await db.Revisions.AnyAsync(x => x.MapId == map.Id && x.MapRevision == map.Revision && x.ConfigurationSha256 != planHash, ct)) throw new InvalidDataException("Immutable map/configuration conflict.");
-            await tx.CommitAsync(ct); return "duplicate";
+            if (ownsTransaction) await tx.CommitAsync(CancellationToken.None); return "duplicate";
         }
         // Prebuild both projections and enforce limits before any database mutation.
         var projections = map.Parkings.ToDictionary(p => p.Id, p => Project(map, p.Id, plan, sha));
@@ -69,7 +65,7 @@ public static class MapImporter
         foreach (var f in map.Features)
         {
             var a = map.Areas.Single(x => x.Id == f.AreaId); db.Add(new MapFeature { MapId = map.Id, Revision = map.Revision, Id = f.Id, ParkingId = a.ParkingId, ConfigurationRevision = revisions[a.ParkingId], AreaId = f.AreaId, Kind = f.Kind, SlotId = f.SlotId, Shape = f.Shape, CoordinatesJson = JsonSerializer.Serialize(f.Coordinates) });
-            if (f.Kind is "entrance" or "exit") { var geographic = map.Frames.Single(x => x.Id == a.FrameId).Kind == "geographic"; db.Add(new AccessPoint { MapId = map.Id, MapRevision = map.Revision, ParkingId = a.ParkingId, ConfigurationRevision = revisions[a.ParkingId], Id = f.Id, Kind = f.Kind, AreaId = a.Id, FeatureId = f.Id, Status = "proposed", Location = geographic && f.Shape == "Point" ? new Point(f.Coordinates[0][0], f.Coordinates[0][1]) { SRID = 4326 } : null }); }
+            if (f.Kind is "entrance" or "exit") { var geographic = map.Frames.Single(x => x.Id == a.FrameId).Kind == "geographic"; db.Add(new AccessPoint { MapId = map.Id, MapRevision = map.Revision, ParkingId = a.ParkingId, ConfigurationRevision = revisions[a.ParkingId], Id = f.Id, Kind = f.Kind, AreaId = a.Id, FeatureId = f.Id, Status = authenticated ? "approved" : "proposed", Location = geographic && f.Shape == "Point" ? new Point(f.Coordinates[0][0], f.Coordinates[0][1]) { SRID = 4326 } : null }); }
         }
         foreach (var c in map.Cameras)
         {
@@ -81,7 +77,18 @@ public static class MapImporter
         foreach (var p in map.Parkings) { var setting = plan.Parkings.Single(x => x.ParkingId == p.Id); var parking = parkings[p.Id]; parking.Name = p.Name; parking.TimeZone = setting.TimeZone; parking.Address = setting.Address; parking.Location = setting.Location is { } l ? new Point(l.Longitude, l.Latitude) { SRID = 4326 } : null; parking.Published = setting.Published; parking.Audience = plan.Audience; parking.MapId = map.Id; parking.MapRevision = map.Revision; parking.ConfigurationRevision = revisions[p.Id]; }
         await db.SaveChangesAsync(ct);
         if (historyActive) await CatalogHistory.Sync(integration, map.Parkings.Select(p => p.Id).ToArray(), ct);
-        await tx.CommitAsync(ct); return "imported";
+        if (ownsTransaction) await tx.CommitAsync(CancellationToken.None); return "imported";
+    }
+    public static (SourceMap Map, ImportPlan Plan) Validate(byte[] source, byte[] settings, bool authenticated = false)
+    {
+        var map = SourceMap.Read(source); using var planDoc = WireJson.Parse(settings, 65536); var plan = JsonSerializer.Deserialize<ImportPlan>(settings, WireJson.Options) ?? throw new InvalidDataException("Missing import settings.");
+        if (plan.SchemaVersion != 1 || ((plan.Audience != "demonstration" || plan.Classification is not ("recorded_demonstration" or "synthetic_fixture")) && !(authenticated && plan.Audience == "live" && plan.Classification == "operator_reviewed")) || !plan.Parkings.Select(x => x.ParkingId).Order().SequenceEqual(map.Parkings.Select(x => x.Id).Order())) throw new InvalidDataException("Explicit complete demonstration settings required.");
+        foreach (var p in plan.Parkings) { if ((!p.TimeZone.Contains('/') && p.TimeZone != "UTC") || !TimeZoneInfo.TryFindSystemTimeZoneById(p.TimeZone, out _)) throw new InvalidDataException("IANA timezone required."); if (p.Location is { } l && (!double.IsFinite(l.Longitude) || !double.IsFinite(l.Latitude) || l.Longitude is < -180 or > 180 || l.Latitude is < -90 or > 90)) throw new InvalidDataException("Invalid catalog location."); }
+        if (plan.Sectors.Select(x => (x.ParkingId, x.Id)).Distinct().Count() != plan.Sectors.Length || plan.AreaSectors.Select(x => (x.ParkingId, x.AreaId)).Distinct().Count() != plan.AreaSectors.Length) throw new InvalidDataException("Duplicate grouping.");
+        foreach (var s in plan.Sectors) { DomainId.Validate(s.Id); if (!map.Parkings.Any(p => p.Id == s.ParkingId) || string.IsNullOrEmpty(s.Name)) throw new InvalidDataException("Invalid sector."); }
+        foreach (var a in plan.AreaSectors) if (!map.Areas.Any(x => x.Id == a.AreaId && x.ParkingId == a.ParkingId) || !plan.Sectors.Any(x => x.ParkingId == a.ParkingId && x.Id == a.SectorId)) throw new InvalidDataException("Foreign grouping reference.");
+        foreach (var p in map.Parkings) _ = Project(map, p.Id, plan, WireJson.Hash(source));
+        return (map, plan);
     }
     static (byte[], string, byte[]?) Project(SourceMap m, string pid, ImportPlan plan, string sha)
     {
