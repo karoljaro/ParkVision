@@ -10,6 +10,14 @@ public static class RoutingValidation
         void Require(bool ok){if(!ok)throw new InvalidDataException("Invalid routing configuration.");}
         Require(map.Parkings.Length==1&&c.Entrances.Length<=8&&c.Entrances.Select(x=>x.FeatureId).Distinct(StringComparer.Ordinal).Count()==c.Entrances.Length);
         var g=c.Graph;
+        var links=c.Links??[];
+        Require(links.Length<=16&&links.Select(l=>l.Key).Distinct().Count()==links.Length);
+        foreach(var l in links)
+        {
+            Require(System.Text.RegularExpressions.Regex.IsMatch(l.Key,@"\A[a-zA-Z0-9_-]{8,64}\z")&&l.Name.Length is >0 and <=60&&!string.IsNullOrWhiteSpace(l.Name));
+            Require(g?.Nodes.Any(n=>n.Id==l.Start&&n.Kind=="entrance")==true);
+            Require(g!.WeightUnits=="relative"||g.Nodes.All(n=>map.Frames.Any(f=>f.Id==map.Areas.FirstOrDefault(a=>a.Id==n.AreaId)?.FrameId&&f.Kind is "metric" or "geographic")));
+        }
         if(g is not null)
         {
             Require(g.SchemaVersion==1&&g.MapId==map.Id&&g.MapRevision==map.Revision&&g.WeightUnits is "relative" or "metre" or "second");

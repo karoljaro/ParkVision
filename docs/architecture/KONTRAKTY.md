@@ -510,3 +510,9 @@ required boolean `mfa_enabled`, read from the current Identity user's
 projection. Password change retains the existing
 `password_changed_sign_in_required` response and backend sign-out; the frontend
 must discard its session, CSRF token and pending mutation keys and require sign-in.
+
+## Local driver guidance
+
+[ADR 023](adr/023-local-guidance.md) defines optional M4 routing links,
+revision-bound public plans, RoutingQuery field 9 and local private camera
+frames. The generated public v1 schema includes the three additional GETs.

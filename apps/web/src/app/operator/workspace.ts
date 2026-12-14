@@ -1,3 +1,4 @@
+import { Views } from './views';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, ApiError, errorMessage } from '../core/api';
@@ -7,10 +8,10 @@ import { ParkingPlan } from '../maps/parking-plan';
 import { sourcePreview, SourceMap } from './source-map';
 
 class ViewChanged extends Error {}
-type Tab = 'overview' | 'drafts' | 'runtime' | 'history';
+type Tab = 'views' | 'overview' | 'drafts' | 'runtime' | 'history';
 @Component({
   selector: 'pv-workspace',
-  imports: [FormsModule, ParkingPlan],
+  imports: [FormsModule, ParkingPlan, Views],
   templateUrl: './workspace.html',
   styleUrl: './workspace.scss',
 })
@@ -207,6 +208,21 @@ export class Workspace implements OnDestroy {
       throw error;
     }
   }
+  driveLinks: Dto<'DriveLink'>[] = [];
+  newLink() {
+    this.driveLinks.push({
+      key: crypto.randomUUID(),
+      start: '',
+      name: '',
+      enabled: true,
+      demonstration: false,
+    });
+    this.routingChanged();
+  }
+  rotate(link: Dto<'DriveLink'>) {
+    link.key = crypto.randomUUID();
+    this.routingChanged();
+  }
   graphText = '';
   entrancesText = '';
   closedEdges = '';
@@ -356,6 +372,7 @@ export class Workspace implements OnDestroy {
       cameras: [],
       slots: [],
     };
+    this.driveLinks = [];
     this.graphText = '';
     this.entrancesText = '';
     this.closedEdges = '';
@@ -427,8 +444,16 @@ export class Workspace implements OnDestroy {
     this.pendingRouting.set(false);
     try {
       const settings = JSON.parse(this.settings()) as {
-        routing?: { graph?: unknown; entrances?: unknown; closed_edges?: string[] };
+        routing?: {
+          links?: Dto<'DriveLink'>[];
+          graph?: unknown;
+          entrances?: unknown;
+          closed_edges?: string[];
+        };
       };
+      this.driveLinks = Array.isArray(settings.routing?.links)
+        ? settings.routing.links.filter((l) => !!l && typeof l === 'object')
+        : [];
       this.graphText = JSON.stringify(settings.routing?.graph ?? null, null, 2);
       this.entrancesText = JSON.stringify(settings.routing?.entrances ?? [], null, 2);
       this.closedEdges = (settings.routing?.closed_edges ?? []).join('\n');
@@ -440,6 +465,7 @@ export class Workspace implements OnDestroy {
     void this.run(async () => {
       const settings = JSON.parse(this.settings()) as Record<string, unknown>;
       settings['routing'] = {
+        links: this.driveLinks,
         graph: JSON.parse(this.graphText || 'null'),
         entrances: JSON.parse(this.entrancesText || '[]'),
         closed_edges: this.closedEdges

@@ -32,6 +32,9 @@ public static class RoutingEndpoints
             catch(RoutingProblem e){return Results.Problem(statusCode:e.Status,title:e.Code);}
             finally{budget.Release();}
         });
+        group.MapGet("/drive/{revision:int}/{key}",async(string parkingId,int revision,string key,string? keep,HttpContext h,CancellationToken ct)=>
+            Results.Ok(await h.RequestServices.GetRequiredService<RoutingService>().Drive(DomainId.Decode(parkingId),revision,key,keep,ct)))
+            .WithName("drive").Produces<DriveResult>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409).ProducesProblem(429).ProducesProblem(503);
         // RequestServices lookup keeps the disabled API executable without private routing credentials.
         group.MapGet("",async(string parkingId,HttpContext h,CancellationToken ct)=>Results.Ok(await h.RequestServices.GetRequiredService<RoutingService>().Capabilities(DomainId.Decode(parkingId),ct)))
             .WithName("routingCapabilities").Produces<RoutingCapabilities>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409).ProducesProblem(429).ProducesProblem(503);

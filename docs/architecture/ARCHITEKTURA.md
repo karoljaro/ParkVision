@@ -842,3 +842,8 @@ accepted Podman environment. See [frontend operations](../operations/FRONTEND.md
 One bounded deployments-list read restores desired/observed after page reload;
 command deadline precision is aligned with the existing microsecond contract.
 No Engine CV, source classification, M7 or Analytics changes are introduced.
+
+## Local driver guidance
+
+[ADR 023](adr/023-local-guidance.md) extends M5 routing and M6 Angular with
+a separate driver screen and scoped operator views on the M7 local profile.

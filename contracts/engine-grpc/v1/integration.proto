@@ -90,5 +90,5 @@ message ObservedConfiguration { string deployment_id = 1; bytes package_sha256 =
 // M5 bounded stateless facade. Map is already installed in the base-wheel Agent.
 // graph_utf8 uses Engine graph schema v1; no paths, URLs or executable payloads.
 message RoutingCandidate { string slot_id = 1; string valid_until_utc = 2; string trust_mode = 3; }
-message RoutingQuery { Pin map = 1; uint32 configuration_revision = 2; bytes settings_sha256 = 3; bytes graph_utf8 = 4; repeated string closed_edges = 5; string start_node = 6; repeated RoutingCandidate candidates = 7; string as_of_utc = 8; }
+message RoutingQuery { Pin map = 1; uint32 configuration_revision = 2; bytes settings_sha256 = 3; bytes graph_utf8 = 4; repeated string closed_edges = 5; string start_node = 6; repeated RoutingCandidate candidates = 7; string as_of_utc = 8; bool local_guidance = 9; }
 message RoutingResult { string status = 1; string slot_id = 2; string trust_mode = 3; repeated string nodes = 4; repeated string edges = 5; double cost = 6; string weight_units = 7; }

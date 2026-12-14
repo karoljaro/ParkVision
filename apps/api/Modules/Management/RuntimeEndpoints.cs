@@ -12,6 +12,7 @@ public static partial class ManagementEndpoints
     static IntegrationTransaction Runtime(ManagementService s)=>new((Npgsql.NpgsqlConnection)s.Db.Database.GetDbConnection(),(Npgsql.NpgsqlTransaction)s.Db.Database.CurrentTransaction!.GetDbTransaction());
     static void MapRuntime(RouteGroupBuilder op)
     {
+        MapViews(op);
         op.MapGet("/parkings/{parkingId}/permissions",async(string parkingId,HttpContext h,ManagementService s,CancellationToken ct)=>
         {
             var id=DomainId.Decode(parkingId);var u=await s.Scope(h,id,"read",ct);

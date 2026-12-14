@@ -221,6 +221,10 @@ class Workspace:
                 same=False
             identity['original_process_exited']=not same
             if same:raise RuntimeError('Owned host process still exists after container stop')
+        if self.meta.get("guidance"):
+            for frame in (self.path/"preview").iterdir():
+                if len(frame.stem)==64 and all(c in "0123456789abcdef" for c in frame.stem) and frame.suffix in ("", ".tmp"):
+                    frame.unlink()
         result=dict(containers=evidence,host_processes=processes)
         (self.path / 'shutdown.json').write_bytes(encode(result))
         with (self.path/'shutdown-events.jsonl').open('ab') as stream:
@@ -257,6 +261,8 @@ class Workspace:
             self.admin('--integration-admin','enroll','--agent',self.meta['agent_id'],'--certificate','/deployment/pki/agent.crt','--policy','/deployment/inputs/'+row['directory']+'/'+policy_name)
             current = client.call('GET', route)
             settings = dict(schema_version=1, audience='demonstration', classification='recorded_demonstration', parkings=[dict(parking_id=parking, time_zone=row['time_zone'], address=None, location=None, published=True)], sectors=[], area_sectors=[])
+            if self.meta.get("guidance") and parking == "collingwood-hurontario":
+                settings["routing"] = json.loads((ROOT/"contracts/routing/v1/collingwood-demo.json").read_text())
             draft = client.call('POST', route + '/drafts', dict(source_utf8=spatial, settings_utf8=encode(settings).decode()), current['etag'])
             package = dict(agent_id=self.meta['agent_id'], source_profile_sha256=digest(directory / 'manifest.json'), mode='paced', source_class='demonstration', cameras=[dict(camera_id=c['camera_id'], configuration_kind=c['configuration']['kind'], trust_mode=c['trust_mode'], configuration_utf8=(directory / ('configuration-' + str(i) + '.json')).read_text()) for i, c in enumerate(manifest['cameras'])], slots=slot_policy)
             draft = client.call('PUT', route + '/drafts/' + draft['id'] + '/runtime-package', package, draft['etag'])
@@ -335,6 +341,13 @@ def render_runtime(path, meta, profile):
     services['migrate'].update(user='1000:1000',userns_mode='keep-id')
     services['agent'] = dict(image='${PARKVISION_AGENT_IMAGE}', labels=labels, userns_mode='keep-id', stop_grace_period='40s', security_opt=['no-new-privileges:true'], cap_drop=['ALL'], environment={'PYTHONDONTWRITEBYTECODE':'1'}, volumes=[str(path / 'runtime') + ':/deployment:rw,z'], depends_on={'api':{'condition':'service_started'}}, mem_limit='6g', cpus=4)
     services['agent']['volumes'].append(str(path/'clock')+':/deployment/clock:ro,z')
+    if meta.get("guidance"):
+        preview = path / "preview"
+        preview.mkdir(mode=0o700, exist_ok=True)
+        services["agent"]["environment"]["PARKVISION_PREVIEW"] = "1"
+        services["agent"]["volumes"].append(str(preview)+":/preview:rw,z")
+        services["api"]["volumes"].append(str(preview)+":/preview:ro,z")
+        services["api"]["environment"]["Routing__RequestsPerMinute"] = "120"
     for service in services.values():
         service['logging']={'driver':'k8s-file','options':{'max-size':'10mb'}}
     if profile == 'gpu':
@@ -367,6 +380,10 @@ def prepare(a):
         (path / directory).mkdir(exist_ok=True, mode=0o755)
     for directory in ['pki', 'clock', 'keys']:
         (path / directory).chmod(0o700)
+    if getattr(a, "guidance", False):
+        meta["guidance"] = True
+        data.update(PARKVISION_API_IMAGE="localhost/parkvision-drive-api:0.4",
+                    PARKVISION_WEB_IMAGE="localhost/parkvision-drive-web:0.4")
     save_env(path/'.env', data)
     private(path/'workspace.json', encode(meta))
     render_runtime(path, meta, a.profile)
@@ -564,6 +581,7 @@ def main():
     p.add_argument('--manifest',type=Path,action='append')
     p.add_argument('--recordings-manifest',type=Path,help='Optional accepted full recordings; exact camera/config pin must match each unit')
     p.add_argument('--osrm-directory',type=Path)
+    p.add_argument('--guidance', action='store_true')
     p.add_argument('--agent-image',default='localhost/parkvision-m7-agent:0.4.0')
     p.add_argument('--engine-python',type=Path,help='Existing accepted CPython 3.15 ML interpreter; exported without upgrades')
     p.add_argument('--engine-wheel',type=Path,help='Accepted Engine 0.3.3 wheel; existing bundle verifies its fixed hash')

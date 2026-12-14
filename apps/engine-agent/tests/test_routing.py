@@ -59,3 +59,23 @@ class RoutingTests(unittest.TestCase):
         assert calculate(unit,q,'A',now=now).status=='no_route'
         g['edges']=[dict(id='ramp',**{'from':'entry','to':'s-access'},cost=42,status='operator_approved',source='explicit synthetic ramp')];q.graph_utf8=json.dumps(g).encode()
         assert calculate(unit,q,'A',now=now).cost==42
+
+    def test_schematic_guidance_uses_directed_cost_and_exact_access(self):
+        import json
+        unit,q,now,g=fixture()
+        unit.spatial['frames'][0].update(kind='image',units='pixel',axes='x_right_y_down')
+        g['weight_units']='relative'
+        for slot,cost in [('far',3),('isolated',None)]:
+            unit.spatial['slots'].append(dict(parking_id='A',id=slot,label=None))
+            g['nodes'].append(dict(id=slot,area_id='a',point=[100 if cost else 1,0],kind='slot_access',slot_id=slot))
+            q.candidates.add(slot_id=slot,valid_until_utc=(now+timedelta(seconds=5)).isoformat(),trust_mode='qualified')
+            if cost:
+                g['edges'].append(dict(id='cheap',**{'from':'entry','to':slot},cost=cost,status='operator_approved',source='test'))
+        q.graph_utf8=json.dumps(g).encode()
+        assert calculate(unit,q,'A',now=now).status=='missing_calibration'
+        q.local_guidance=True
+        assert calculate(unit,q,'A',now=now).slot_id=='far'
+        q.closed_edges.append('cheap')
+        assert calculate(unit,q,'A',now=now).slot_id=='s'
+        q.closed_edges.append('e')
+        assert calculate(unit,q,'A',now=now).status=='no_route'

@@ -419,6 +419,7 @@ export class ParkingPlan {
   readonly graphLines = computed(() => {
     const cap = this.matchingTopology(),
       graph = cap?.graph ?? this.graphPreview();
+    if(graph?.weight_units==="relative" && this.frame()?.kind==="image")return [];
     return (graph?.edges ?? []).flatMap((edge) => {
       const a = graph!.nodes.find((n) => n.id === edge.from),
         b = graph!.nodes.find((n) => n.id === edge.to);

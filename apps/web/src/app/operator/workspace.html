@@ -40,6 +40,9 @@
     </div>
   </div>
   <nav class="workspace-tabs" aria-label="Parking workspace">
+    <button type="button" [class.active]="tab() === 'views'" (click)="tab.set('views')">
+      Parking views
+    </button>
     <button
       type="button"
       [class.active]="tab() === 'overview'"
@@ -74,6 +77,13 @@
     }
   </nav>
   @switch (tab()) {
+    @case ('views') {
+      <pv-views
+        [parking]="p.id"
+        [operate]="permissions()?.operate === true"
+        [cameras]="cameras()"
+      />
+    }
     @case ('overview') {
       <div class="two-columns">
         <section class="panel padded">
@@ -373,8 +383,47 @@
                     [(ngModel)]="closedEdges"
                     (ngModelChange)="routingChanged()"
                     spellcheck="false"
-                  ></textarea></label
-                ><button class="quiet" type="button" (click)="applyRouting()">
+                  ></textarea>
+                </label>
+                <h3>Driver links</h3>
+                <p>
+                  Choose an entrance node from the graph. Apply edits, save, approve and activate.
+                  Copy published links under Parking views. Each revision replaces previous URLs.
+                </p>
+                @for (l of driveLinks; track $index) {
+                  <label
+                    >Entrance name<input [(ngModel)]="l.name" (ngModelChange)="routingChanged()"
+                  /></label>
+                  <label
+                    >Start node<input [(ngModel)]="l.start" (ngModelChange)="routingChanged()"
+                  /></label>
+                  <label
+                    ><input
+                      type="checkbox"
+                      [(ngModel)]="l.enabled"
+                      (ngModelChange)="routingChanged()"
+                    />
+                    Enabled</label
+                  >
+                  <label
+                    ><input
+                      type="checkbox"
+                      [(ngModel)]="l.demonstration"
+                      (ngModelChange)="routingChanged()"
+                    />
+                    Allow recorded estimates in demo</label
+                  >
+                  <button type="button" class="quiet" (click)="rotate(l)">Replace key</button>
+                  <button
+                    type="button"
+                    class="quiet"
+                    (click)="driveLinks.splice($index, 1); routingChanged()"
+                  >
+                    Remove link
+                  </button>
+                }
+                <button type="button" class="quiet" (click)="newLink()">Add driver link</button>
+                <button class="quiet" type="button" (click)="applyRouting()">
                   Apply routing edits to settings
                 </button>
               </fieldset>

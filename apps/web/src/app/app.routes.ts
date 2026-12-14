@@ -23,6 +23,7 @@ const administrator: CanActivateFn = async () => {
   return api.session()?.role === 'administrator' ? true : router.createUrlTree(['/operator']);
 };
 export const routes: Routes = [
+  {path:'drive/:token',loadComponent:()=>import('./drive/page').then(m=>m.DrivePage),title:'Parking guidance · ParkVision'},
   {
     path: '',
     loadComponent: () => import('./driver/driver').then((m) => m.Driver),

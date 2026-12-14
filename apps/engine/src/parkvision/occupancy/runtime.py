@@ -13,6 +13,7 @@ from collections import deque
 
 import numpy as np
 
+from . import operator_frame
 from .demo_session import DemonstrationSession
 from .inference import predict_frame
 from .assets import file_hash
@@ -865,6 +866,7 @@ class MultiCameraRuntime:
                 timing_seconds=timings,
                 frame_result=frame_result,
             )
+            operator_frame.offer(camera, event, captured, frame_result)
         except Exception as error:
             camera.counts["failed"] += 1
             self._withdraw(camera, at, "processing_error")

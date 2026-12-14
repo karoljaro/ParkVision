@@ -40,6 +40,8 @@ class Supervisor:
             for k, v in os.environ.items()
             if k in {"PATH", "HOME", "LANG", "LD_LIBRARY_PATH", "CUDA_VISIBLE_DEVICES"}
         }
+        if os.getenv("PARKVISION_PREVIEW") == "1":
+            env["PARKVISION_PREVIEW_MAP"] = self.unit.map_hash.hex()
         env.update(
             OPENBLAS_NUM_THREADS="1",
             OMP_NUM_THREADS="2",

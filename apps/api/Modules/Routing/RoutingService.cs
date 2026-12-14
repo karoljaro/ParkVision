@@ -9,7 +9,7 @@ using ParkVision.Integration.V1;
 namespace ParkVision.Api.Modules.Routing;
 
 public sealed record RouteTicket(string ParkingId,RoutePins Pins,string SafetyKey,string EntranceId,string? SlotId,string? TrustMode,DateTime ValidUntil);
-public sealed class RoutingService(RoutingStore store,AvailabilityStore availability,RoadRouter road,IDataProtectionProvider protection,CatalogOptions options)
+public sealed partial class RoutingService(RoutingStore store,AvailabilityStore availability,RoadRouter road,IDataProtectionProvider protection,CatalogOptions options)
 {
     readonly IDataProtector protector=protection.CreateProtector("ParkVision.Routing.v1",options.Audience);
     static InternalPlan Empty(string reason)=>new(reason,null,null,null,null,[],[]);
@@ -66,10 +66,10 @@ public sealed class RoutingService(RoutingStore store,AvailabilityStore availabi
             {
                 if(c.Configuration?.Graph is not {} graph||item.Entrance.NodeId is null||candidates.Length==0)continue;
                 if(graph.Nodes.Any(n=>c.Map.Frames.Single(f=>f.Id==c.Map.Areas.Single(a=>a.Id==n.AreaId).FrameId).Kind is not("metric" or "geographic"))){plan=Empty("missing_calibration");continue;}
-                var result=await store.Calculate(parking,c,item.Entrance,candidates,availability.Now,ct);
+                var result=await store.Calculate(parking,c,item.Entrance.NodeId,candidates,availability.Now,ct);
                 if(result is null)continue;
                 if(result.Status!="route"){plan=Empty(result.Status is "no_route" or "no_available_slot" or "missing_calibration"?result.Status:"routing_unavailable");continue;}
-                if(!ValidateResult(result,graph,item.Entrance,candidates,c.Configuration.ClosedEdges))throw new RoutingProblem(503,"invalid_routing_result");
+                if(!ValidateResult(result,graph,item.Entrance.NodeId,candidates,c.Configuration.ClosedEdges))throw new RoutingProblem(503,"invalid_routing_result");
                 chosen=item;
                 plan=new("route",result.SlotId,result.TrustMode,result.Cost,result.WeightUnits,result.Edges.ToArray(),result.Nodes.Select(id=>
                 {var n=graph.Nodes.Single(n=>n.Id==id);var area=c.Map.Areas.Single(a=>a.Id==n.AreaId);return new RoutePoint(n.Id,n.AreaId,area.FrameId,area.Level,n.Point);}).ToArray());
@@ -87,9 +87,10 @@ public sealed class RoutingService(RoutingStore store,AvailabilityStore availabi
         }
         throw new RoutingProblem(409,"availability_changed");
     }
-    public static bool ValidateResult(RoutingResult r,RouteGraph graph,RouteEntrance entrance,RoutingCandidate[] candidates,string[] closed)
+    public static bool ValidateResult(RoutingResult r,RouteGraph graph,RouteEntrance entrance,RoutingCandidate[] candidates,string[] closed)=>ValidateResult(r,graph,entrance.NodeId,candidates,closed);
+    static bool ValidateResult(RoutingResult r,RouteGraph graph,string? start,RoutingCandidate[] candidates,string[] closed)
     {
-        if(!double.IsFinite(r.Cost)||r.Cost<0||r.WeightUnits!=graph.WeightUnits||r.Nodes.Count<1||r.Nodes.Count>128||r.Edges.Count!=r.Nodes.Count-1||r.Nodes[0]!=entrance.NodeId||!candidates.Any(c=>c.SlotId==r.SlotId&&c.TrustMode==r.TrustMode))return false;
+        if(!double.IsFinite(r.Cost)||r.Cost<0||r.WeightUnits!=graph.WeightUnits||r.Nodes.Count<1||r.Nodes.Count>128||r.Edges.Count!=r.Nodes.Count-1||r.Nodes[0]!=start||!candidates.Any(c=>c.SlotId==r.SlotId&&c.TrustMode==r.TrustMode))return false;
         var target=graph.Nodes.SingleOrDefault(n=>n.Id==r.Nodes[^1]);if(target is not {Kind:"slot_access"}||target.SlotId!=r.SlotId)return false;
         double cost=0;
         for(int i=0;i<r.Edges.Count;i++){var e=graph.Edges.SingleOrDefault(e=>e.Id==r.Edges[i]);if(e is null||e.Status!="operator_approved"||closed.Contains(e.Id)||e.From!=r.Nodes[i]||e.To!=r.Nodes[i+1])return false;cost+=e.Cost;}

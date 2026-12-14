@@ -10,6 +10,23 @@ namespace ParkVision.Api.Modules.Routing;
 public sealed record RoutingContext(RoutePins Pins,SourceMap Map,RoutingConfiguration? Configuration,RouteEntrance[] Entrances);
 public sealed class RoutingStore(IntegrationDatabase db,CatalogOptions audience,IntegrationRuntime runtime)
 {
+    public async Task<bool> CurrentFrame(string parking,string run,RoutePins pins,CancellationToken ct)
+    {
+        await using var tx=await db.Begin(ct);
+        await runtime.Check(tx,ct);
+        return await tx.Scalar("""
+            SELECT EXISTS (SELECT FROM engine_integration.authority a
+              JOIN engine_integration.grants g USING(parking_id,agent_id)
+              JOIN public.parkings p ON p."Id"=a.parking_id
+              WHERE a.parking_id=@p0 AND a.run_id=@p1 AND a.epoch=@p2 AND a.instance=@p3
+              AND a.status='active' AND g.enabled AND a.policy=g.policy
+              AND a.lease_until>clock_timestamp() AND (a.source_until>clock_timestamp() OR
+                  (a.source_until IS NULL AND a.policy->>'source_class'='demonstration'))
+              AND p."Published" AND p."ConfigurationRevision"=@p4
+              AND (a.policy->>'configuration_revision')::int=@p4 AND a.policy->>'map_sha256'=@p5)
+            """,ct,parking,run,runtime.Epoch,runtime.Instance,pins.ConfigurationRevision,pins.MapSha256) is true;
+    }
+
     public async Task<RoutingContext?> Read(string parking,CancellationToken ct)
     {
         await using var tx=await db.Begin(ct);await tx.Execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ",ct);await runtime.Check(tx,ct);
@@ -37,10 +54,10 @@ public sealed class RoutingStore(IntegrationDatabase db,CatalogOptions audience,
         await using(var r=await cmd.ExecuteReaderAsync(ct))while(await r.ReadAsync(ct))approved.Add(r.GetString(0));
         return new(new(map.Id,map.Revision,mapSha,configuration,settingsSha),map,plan.Routing,plan.Routing?.Entrances.Where(e=>e.Enabled&&approved.Contains(e.FeatureId)).ToArray()??[]);
     }
-    public async Task<RoutingResult?> Calculate(string parking,RoutingContext c,RouteEntrance entrance,RoutingCandidate[] candidates,DateTime now,CancellationToken ct)
+    public async Task<RoutingResult?> Calculate(string parking,RoutingContext c,string? start,RoutingCandidate[] candidates,DateTime now,CancellationToken ct,bool local=false)
     {
-        if(c.Configuration?.Graph is not {} graph||entrance.NodeId is null)return null;
-        var command=new Command{CommandId=Guid.NewGuid().ToString("N"),ParkingId=parking,Kind=CommandKind.Route,DesiredRevision=c.Pins.SettingsSha256,DeadlineUtc=now.AddSeconds(6).ToString("O"),Routing=new RoutingQuery{Map=new Pin{Id=c.Pins.MapId,Revision=(ulong)c.Pins.MapRevision,Sha256=ByteString.CopyFrom(Convert.FromHexString(c.Pins.MapSha256))},ConfigurationRevision=(uint)c.Pins.ConfigurationRevision,SettingsSha256=ByteString.CopyFrom(Convert.FromHexString(c.Pins.SettingsSha256)),GraphUtf8=ByteString.CopyFrom(WireJson.Bytes(graph)),StartNode=entrance.NodeId,AsOfUtc=now.ToString("O")}};
+        if(c.Configuration?.Graph is not {} graph||start is null)return null;
+        var command=new Command{CommandId=Guid.NewGuid().ToString("N"),ParkingId=parking,Kind=CommandKind.Route,DesiredRevision=c.Pins.SettingsSha256,DeadlineUtc=now.AddSeconds(6).ToString("O"),Routing=new RoutingQuery{Map=new Pin{Id=c.Pins.MapId,Revision=(ulong)c.Pins.MapRevision,Sha256=ByteString.CopyFrom(Convert.FromHexString(c.Pins.MapSha256))},ConfigurationRevision=(uint)c.Pins.ConfigurationRevision,SettingsSha256=ByteString.CopyFrom(Convert.FromHexString(c.Pins.SettingsSha256)),GraphUtf8=ByteString.CopyFrom(WireJson.Bytes(graph)),StartNode=start,LocalGuidance=local,AsOfUtc=now.ToString("O")}};
         command.Routing.Candidates.AddRange(candidates);command.Routing.ClosedEdges.AddRange(c.Configuration.ClosedEdges);
         await using(var tx=await db.Begin(ct))
         {

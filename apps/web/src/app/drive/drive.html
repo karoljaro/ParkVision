@@ -1,0 +1,28 @@
+<section>
+  <header>
+    <strong>ParkVision</strong>
+    @if (info()?.link?.demonstration) {
+      <span>Demo · recorded estimates</span>
+    }
+  </header>
+  <p>{{ info()?.name }}</p>
+  <h1 aria-live="polite">{{ status() }}</h1>
+  @if (info(); as i) {
+    <div class="sub">
+      From {{ i.link.name }}
+      @if (level()) {
+        · Level {{ level() }}
+      }
+      @if (route()?.weight_units === 'metre') {
+        · {{ route()?.cost }} m
+      }
+    </div>
+    @if (feed.map(); as map) {
+      <pv-diagram [map]="map" [info]="i" [route]="route()" [views]="feed.views()" />
+    }
+    @if (lost() && connected()) {
+      <button class="primary" (click)="lost.set('')">Find another from {{ i.link.name }}</button>
+    }
+    <footer>Route from a fixed entrance · No position tracking or reservation</footer>
+  }
+</section>

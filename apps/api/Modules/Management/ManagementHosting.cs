@@ -58,6 +58,7 @@ public static class ManagementHosting
         b.Services.AddRateLimiter(o=>
         {
             o.RejectionStatusCode=429;
+            o.AddPolicy("preview",h=>RateLimitPartition.GetFixedWindowLimiter(h.User.Identity?.Name??"anonymous",_=>new FixedWindowRateLimiterOptions{PermitLimit=60,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
             o.AddPolicy("identity-login",h=>RateLimitPartition.GetFixedWindowLimiter((h.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IEndpointNameMetadata>()?.EndpointName??"identity")+":"+(h.Connection.RemoteIpAddress?.ToString()??"local"),_=>new FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
             o.OnRejected=async(c,ct)=> {c.HttpContext.Response.Headers.RetryAfter="60";await Results.Problem(statusCode:429,title:"rate_limited").ExecuteAsync(c.HttpContext);};
         });

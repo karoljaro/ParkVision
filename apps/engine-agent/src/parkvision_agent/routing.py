@@ -28,7 +28,7 @@ def calculate(unit, query, parking, *, now=None):
         raise SafetyError("routing_start")
     areas = {a["id"]: a for a in spatial["areas"]}
     frames = {f["id"]: f for f in spatial["frames"]}
-    if any(frames[areas[n["area_id"]]["frame_id"]]["kind"] not in {"metric", "geographic"} for n in nodes.values()):
+    if not (query.local_guidance and graph["weight_units"] == "relative") and any(frames[areas[n["area_id"]]["frame_id"]]["kind"] not in {"metric", "geographic"} for n in nodes.values()):
         return p.RoutingResult(status="missing_calibration")
     if not set(query.closed_edges) <= {e["id"] for e in graph["edges"]}:
         raise SafetyError("routing_closures")

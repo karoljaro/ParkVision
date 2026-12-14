@@ -1,0 +1,249 @@
+{
+  "graph": {
+    "schema_version": 1,
+    "map_id": "m21-unit-1",
+    "map_revision": 1,
+    "weight_units": "relative",
+    "nodes": [
+      {
+        "id": "start",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          7
+        ],
+        "kind": "entrance",
+        "slot_id": null
+      },
+      {
+        "id": "j3",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          6
+        ],
+        "kind": "junction",
+        "slot_id": null
+      },
+      {
+        "id": "R03",
+        "area_id": "unit-1",
+        "point": [
+          1,
+          6
+        ],
+        "kind": "slot_access",
+        "slot_id": "collingwood-hurontario-r03"
+      },
+      {
+        "id": "j4",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          5
+        ],
+        "kind": "junction",
+        "slot_id": null
+      },
+      {
+        "id": "R04",
+        "area_id": "unit-1",
+        "point": [
+          1,
+          5
+        ],
+        "kind": "slot_access",
+        "slot_id": "collingwood-hurontario-r04"
+      },
+      {
+        "id": "j5",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          4
+        ],
+        "kind": "junction",
+        "slot_id": null
+      },
+      {
+        "id": "R05",
+        "area_id": "unit-1",
+        "point": [
+          1,
+          4
+        ],
+        "kind": "slot_access",
+        "slot_id": "collingwood-hurontario-r05"
+      },
+      {
+        "id": "j6",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          3
+        ],
+        "kind": "junction",
+        "slot_id": null
+      },
+      {
+        "id": "R06",
+        "area_id": "unit-1",
+        "point": [
+          1,
+          3
+        ],
+        "kind": "slot_access",
+        "slot_id": "collingwood-hurontario-r06"
+      },
+      {
+        "id": "j7",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          2
+        ],
+        "kind": "junction",
+        "slot_id": null
+      },
+      {
+        "id": "R07",
+        "area_id": "unit-1",
+        "point": [
+          1,
+          2
+        ],
+        "kind": "slot_access",
+        "slot_id": "collingwood-hurontario-r07"
+      },
+      {
+        "id": "j8",
+        "area_id": "unit-1",
+        "point": [
+          0,
+          1
+        ],
+        "kind": "junction",
+        "slot_id": null
+      },
+      {
+        "id": "R08",
+        "area_id": "unit-1",
+        "point": [
+          1,
+          1
+        ],
+        "kind": "slot_access",
+        "slot_id": "collingwood-hurontario-r08"
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-j3",
+        "from": "start",
+        "to": "j3",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j3-R03",
+        "from": "j3",
+        "to": "R03",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j3-j4",
+        "from": "j3",
+        "to": "j4",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j4-R04",
+        "from": "j4",
+        "to": "R04",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j4-j5",
+        "from": "j4",
+        "to": "j5",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j5-R05",
+        "from": "j5",
+        "to": "R05",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j5-j6",
+        "from": "j5",
+        "to": "j6",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j6-R06",
+        "from": "j6",
+        "to": "R06",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j6-j7",
+        "from": "j6",
+        "to": "j7",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j7-R07",
+        "from": "j7",
+        "to": "R07",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j7-j8",
+        "from": "j7",
+        "to": "j8",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      },
+      {
+        "id": "j8-R08",
+        "from": "j8",
+        "to": "R08",
+        "cost": 1,
+        "status": "operator_approved",
+        "source": "Academic model only. One-way aisle following the observed R03-R08 row, equal relative steps."
+      }
+    ]
+  },
+  "entrances": [],
+  "closed_edges": [],
+  "links": [
+    {
+      "key": "row-entry",
+      "start": "start",
+      "name": "Row R entrance",
+      "enabled": true,
+      "demonstration": true
+    }
+  ]
+}

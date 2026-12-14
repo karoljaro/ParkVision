@@ -7,6 +7,7 @@ import { Api, errorMessage } from './core/api';
   selector: 'app-root',
   styleUrl: './app.scss',
   template: `
+    @if (router.url.startsWith("/drive/")) { <router-outlet /> } @else {
     <a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
     <div class="app-frame">
       <aside class="app-sidebar">
@@ -95,11 +96,12 @@ import { Api, errorMessage } from './core/api';
         </footer>
       </div>
     </div>
+    }
   `,
 })
 export class App {
   readonly api = inject(Api);
-  private router = inject(Router);
+  readonly router = inject(Router);
   readonly error = signal('');
   readonly menu = signal(false);
   constructor() {

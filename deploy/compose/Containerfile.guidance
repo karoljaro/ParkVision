@@ -1,0 +1,4 @@
+# Build from repository root with the retained M7 ML image already installed.
+FROM localhost/parkvision-m7-agent:0.4.0
+COPY apps/engine/src/parkvision/occupancy/runtime.py apps/engine/src/parkvision/occupancy/operator_frame.py /opt/engine/lib/python3.15/site-packages/parkvision/occupancy/
+COPY apps/engine-agent/src/parkvision_agent/routing.py apps/engine-agent/src/parkvision_agent/supervisor.py apps/engine-agent/src/parkvision_agent/integration_pb2.py /usr/local/lib/python3.15/site-packages/parkvision_agent/
