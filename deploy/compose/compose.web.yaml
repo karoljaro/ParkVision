@@ -1,0 +1,15 @@
+# Use after the accepted integration + management (+ optional routing) overlays.
+services:
+  web:
+    image: localhost/parkvision-local-web:0.4-m6
+    build:
+      context: ../../apps/web
+      dockerfile: Containerfile
+    environment:
+      PARKVISION_API_UPSTREAM: api:8443
+      PARKVISION_API_TLS_NAME: ${PARKVISION_API_TLS_NAME:-localhost}
+    ports: ["127.0.0.1:${PARKVISION_WEB_PORT:-8444}:8444"]
+    volumes:
+      - ${PARKVISION_WEB_TLS_DIRECTORY:?server.crt server.key upstream-ca.crt required}:/run/parkvision-web-tls:ro,Z
+    depends_on:
+      api: {condition: service_started}

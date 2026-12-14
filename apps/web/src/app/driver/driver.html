@@ -1,0 +1,403 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">A little less searching. A little more arriving.</p>
+    <h1>Find your next space<span>.</span></h1>
+    <p class="muted">Explore parking, see what is known, and plan your way in.</p>
+  </div>
+  <div class="heading-stamp">
+    <span class="status-dot"></span> ParkVision explorer <small>Availability, with clarity</small>
+  </div>
+</header>
+<div class="explorer">
+  <aside class="parking-search" aria-label="Find parking">
+    <div class="mobile-destination">
+      <label
+        >Selected parking<select
+          aria-label="Selected parking"
+          [ngModel]="selected()?.id"
+          (ngModelChange)="choose($event)"
+        >
+          @for (p of parkings(); track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
+        </select></label
+      >
+      <button
+        type="button"
+        class="quiet"
+        [attr.aria-expanded]="browseParkings()"
+        (click)="browseParkings.set(!browseParkings())"
+      >
+        Browse parking
+      </button>
+    </div>
+    <div class="search-box">
+      <span aria-hidden="true">⌕</span
+      ><input
+        aria-label="Search parking"
+        placeholder="Parking name or address"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event); browseParkings.set(true)"
+      />
+    </div>
+    <div class="filters" aria-label="Parking filters">
+      @for (
+        f of [
+          ['all', 'All parking'],
+          ['available', 'Verified free'],
+          ['geographic', 'On the map'],
+        ];
+        track f[0]
+      ) {
+        <button
+          type="button"
+          [class.active]="filter() === f[0]"
+          [attr.aria-pressed]="filter() === f[0]"
+          (click)="filter.set(f[0])"
+        >
+          {{ f[1] }}
+        </button>
+      }
+    </div>
+    <div class="results-label">{{ filtered().length }} parking locations <span>↗</span></div>
+    @if (loading()) {
+      <p class="notice" role="status">Finding parking locations…</p>
+    }
+    @if (error()) {
+      <p class="notice error" role="alert">
+        {{ error() }} <button type="button" (click)="load()">Try again</button>
+      </p>
+    }
+    <div
+      class="parking-results"
+      [class.browsing]="browseParkings() || !!search() || filter() !== 'all'"
+    >
+      @for (p of filtered(); track p.id) {
+        <button
+          type="button"
+          class="parking-card"
+          [class.selected]="selected()?.id === p.id"
+          (click)="choose(p.id)"
+          [attr.aria-pressed]="selected()?.id === p.id"
+        >
+          <span class="card-top"
+            ><span class="parking-icon">P</span
+            ><span class="tag" [class.demo]="p.quality === 'demonstration'">{{
+              p.quality === 'demonstration' ? 'Demonstration' : 'Public parking'
+            }}</span
+            ><span class="arrow">↗</span></span
+          >
+          <strong>{{ p.name }}</strong
+          ><span class="card-address">{{ p.address || 'Independent local parking plan' }}</span>
+          <span class="card-bottom"
+            ><span
+              ><b>{{ counts().has(p.id) ? counts().get(p.id) : '—' }}</b> verified free</span
+            ><span>{{ p.coverage.total_slots }} spaces</span></span
+          >
+          @if (!p.location) {
+            <span class="local-label">⌗ Local plan available · no published GPS</span>
+          }
+        </button>
+      } @empty {
+        @if (!loading()) {
+          <div class="empty-state">
+            <h3>No matching parking</h3>
+            <p>Try a different search or filter.</p>
+            <button class="quiet" (click)="search.set(''); filter.set('all')">Clear search</button>
+          </div>
+        }
+      }
+    </div>
+    <div class="search-note">
+      <span>◎</span>
+      <p>Freshness matters.<br /><small>Unknown spaces are never counted as free.</small></p>
+    </div>
+  </aside>
+  <section class="parking-detail" aria-label="Parking details">
+    @if (selected(); as p) {
+      <div class="detail-heading">
+        <div>
+          <p class="eyebrow">Your destination</p>
+          <h2>{{ p.name }}</h2>
+          <p class="muted">{{ p.address || 'Local plan · geographic location not supplied' }}</p>
+        </div>
+        <span
+          class="tag"
+          [class.demo]="(availability.audience() ?? p.quality) === 'demonstration'"
+          >{{
+            (availability.audience() ?? p.quality) === 'demonstration'
+              ? 'Demonstration data'
+              : availability.snapshot()
+                ? 'Observed availability'
+                : 'Availability not verified'
+          }}</span
+        >
+      </div>
+      <div class="metrics">
+        <div>
+          <strong>{{ free() }}</strong
+          ><span><i class="swatch free"></i>Verified free</span>
+        </div>
+        <div>
+          <strong>{{ occupied() }}</strong
+          ><span><i class="swatch occupied"></i>Occupied</span>
+        </div>
+        <div>
+          <strong>{{ unknown() }}</strong
+          ><span><i class="swatch unknown"></i>Unknown / stale</span>
+        </div>
+        <div>
+          <strong>{{ estimates() }}</strong
+          ><span><i class="swatch estimate-free"></i>Estimated free</span>
+        </div>
+      </div>
+      <div class="map-panel">
+        <div class="map-heading">
+          <div class="segmented" aria-label="Map view">
+            <button
+              type="button"
+              [class.active]="mode() === 'plan'"
+              [attr.aria-pressed]="mode() === 'plan'"
+              (click)="mode.set('plan')"
+            >
+              ⌗ Parking plan</button
+            ><button
+              type="button"
+              [class.active]="mode() === 'geography'"
+              [attr.aria-pressed]="mode() === 'geography'"
+              (click)="showGeography()"
+            >
+              ◎ Area map
+            </button>
+          </div>
+          <span class="connection-status" role="status"
+            ><span
+              class="status-dot"
+              [class.paused]="availability.transport() !== 'connected'"
+            ></span
+            >{{ availability.status() }}</span
+          >
+        </div>
+        <div class="map-actions">
+          <span>{{
+            slot() ? 'Selected: ' + slotLabel() : 'Select a space or choose an automatic target'
+          }}</span>
+          <a class="quiet" href="#journey-form" (click)="focusJourney($event)"
+            >Starting point & journey ↓</a
+          >
+        </div>
+        <p class="freshness-summary" role="status">
+          {{
+            availability.snapshot()
+              ? free() +
+                ' verified free · ' +
+                estimates() +
+                ' estimated free · expiry checked locally'
+              : 'Availability not verified · positive states withdrawn'
+          }}
+        </p>
+        @if (mode() === 'plan') {
+          @if (availability.map(); as map) {
+            <pv-parking-plan
+              [map]="map"
+              [views]="availability.views()"
+              [selected]="slot()"
+              [topology]="capabilities()"
+              [configurationRevision]="availability.snapshot()?.configuration_revision ?? null"
+              [route]="routePlan()?.internal?.points ?? []"
+              (slotSelected)="selectSlot($event)"
+            />
+          } @else {
+            <div class="empty-state">
+              <span class="empty-symbol">P</span>
+              <h3>
+                {{
+                  availability.snapshot()
+                    ? 'A plan is not published yet'
+                    : 'Loading the parking plan'
+                }}
+              </h3>
+              <p>Availability will appear when a matching map and snapshot are ready.</p>
+            </div>
+          }
+        }
+        @if (geographicLoaded()) {
+          <div [hidden]="mode() !== 'geography'">
+            <pv-geography
+              [parkings]="parkings()"
+              [counts]="counts()"
+              [origin]="origin()"
+              [road]="routePlan()?.road?.coordinates ?? []"
+              (parkingSelected)="choose($event)"
+            />
+          </div>
+        }
+        <div class="legend" aria-label="Parking status legend">
+          @for (
+            item of [
+              ['free', '✓', 'Free'],
+              ['occupied', '×', 'Occupied'],
+              ['unknown', '?', 'Unknown'],
+              ['stale', '◷', 'Stale'],
+              ['estimate-free', '~', 'Estimate · demo'],
+              ['held', 'Ⅱ', 'Held · demo'],
+            ];
+            track item[0]
+          ) {
+            <span
+              ><i [class]="'swatch ' + item[0]">{{ item[1] }}</i
+              >{{ item[2] }}</span
+            >
+          }
+        </div>
+      </div>
+      <div class="journey-grid" id="journey-form" tabindex="-1">
+        <section class="journey-card">
+          <p class="eyebrow">01 / Choose your space</p>
+          <h3>{{ slot() ? 'Space ' + slotLabel() : 'A space that works for you' }}</h3>
+          <p>
+            {{
+              selectedView()?.label ||
+                'Select a space on the plan, or let us find an available target.'
+            }}
+          </p>
+          <label
+            >Parking space<select
+              aria-label="Parking space"
+              [ngModel]="slot()"
+              (ngModelChange)="selectSlot($event)"
+            >
+              <option [ngValue]="null">Automatic target</option>
+              @for (s of availability.map()?.slots ?? []; track s.id) {
+                <option [value]="s.id">
+                  {{ s.label || s.id }} · {{ availability.views().get(s.id)?.label || 'Unknown' }}
+                </option>
+              }
+            </select></label
+          >
+          <p class="small muted">
+            A selection is not a reservation. Availability can change before you arrive.
+          </p>
+        </section>
+        <section class="journey-card">
+          <p class="eyebrow">02 / Plan your arrival</p>
+          <h3>A clearer way in</h3>
+          <button
+            type="button"
+            class="quiet location-button"
+            (click)="locate()"
+            [disabled]="locating()"
+          >
+            ◎ {{ locating() ? 'Locating…' : 'Use my current location' }}
+          </button>
+          <details>
+            <summary>Or enter a starting point</summary>
+            <div class="field-row">
+              <label
+                >Latitude<input
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  [(ngModel)]="latitude" /></label
+              ><label
+                >Longitude<input
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  [(ngModel)]="longitude"
+              /></label>
+            </div>
+          </details>
+          @if (locationMessage()) {
+            <p class="small" role="status">{{ locationMessage() }}</p>
+          }
+          @if ((availability.audience() ?? p.quality) === 'demonstration') {
+            <label class="check"
+              ><input type="checkbox" [(ngModel)]="allowDemonstration" /> Include confirmed
+              demonstration estimates</label
+            >
+          }
+          <div class="button-row">
+            <button
+              type="button"
+              class="primary"
+              aria-label="Plan journey"
+              (click)="plan()"
+              [disabled]="
+                planning() ||
+                !capabilities()?.entrances?.length ||
+                (!!capabilities()?.graph && !!slot() && !selectedView()?.eligible)
+              "
+            >
+              {{ planning() ? 'Planning…' : 'Plan journey' }} <span>↗</span></button
+            ><button
+              class="quiet"
+              type="button"
+              (click)="plan(true)"
+              [disabled]="planning() || !capabilities()?.entrances?.length"
+            >
+              Choose for me
+            </button>
+          </div>
+          @if (capabilities()?.entrances?.length && !capabilities()?.graph) {
+            <p class="small muted">
+              Road route to an approved entrance is available. Internal routing is not configured;
+              no space reservation or internal guidance is implied.
+            </p>
+          }
+          @if (capabilities()?.graph && slot() && !selectedView()?.eligible) {
+            <p class="small muted">
+              This space is not currently eligible. Choose an automatic target or another fresh
+              available space.
+            </p>
+          }
+          @if (!capabilities()) {
+            <p class="small muted" role="status">{{ routingStatus() }}</p>
+          }
+          @if (capabilities() && !capabilities()?.entrances?.length) {
+            <p class="small muted">
+              No approved road entrance is currently configured. The local plan remains available.
+            </p>
+          }
+        </section>
+      </div>
+      @if (routeStatus()) {
+        <section class="route-result" role="status">
+          <span class="route-icon">↗</span>
+          <div>
+            <h3>{{ routeStatus() }}</h3>
+            @if (routePlan(); as plan) {
+              <p>Travel plan · demonstration · not a reservation</p>
+              @if (plan.road?.status === 'route') {
+                <p>
+                  {{ (+(plan.road?.distance_m ?? 0) / 1000).toFixed(2) }} km by road ·
+                  {{ (+(plan.road?.duration_s ?? 0) / 60).toFixed(0) }} min · entrance
+                  {{ plan.entrance_id }}
+                </p>
+              }
+              @if (plan.internal.status === 'route') {
+                <p>
+                  Target {{ plan.internal.slot_id }} · internal cost {{ plan.internal.cost }}
+                  {{ plan.internal.weight_units }}
+                </p>
+              }
+              <button type="button" class="quiet" (click)="revalidate()">Recheck target</button>
+            }
+          </div>
+        </section>
+      }
+      <p class="data-note">
+        {{ p.time_zone }} · Geometry and source coverage are shown as supplied. A zero verified
+        count does not mean the whole parking is full.
+      </p>
+    } @else if (!loading()) {
+      <div class="empty-state">
+        <span class="empty-symbol">P</span>
+        <h2>Your next space starts here</h2>
+        <p>Parking locations will appear when published by an operator.</p>
+      </div>
+    }
+  </section>
+</div>

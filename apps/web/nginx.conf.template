@@ -1,0 +1,38 @@
+server {
+    listen ${PARKVISION_WEB_LISTEN} ssl;
+    server_name _;
+    ssl_certificate /run/parkvision-web-tls/server.crt;
+    ssl_certificate_key /run/parkvision-web-tls/server.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript image/svg+xml;
+    root /usr/share/nginx/html;
+    index index.html;
+    client_max_body_size 18m;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Permissions-Policy "geolocation=(self), camera=(), microphone=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+    location /api/ {
+        proxy_pass https://${PARKVISION_API_UPSTREAM};
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /run/parkvision-web-tls/upstream-ca.crt;
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${PARKVISION_API_TLS_NAME};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 45s;
+        access_log off;
+        # Never log URI scopes, route bodies, positions, cookies or tokens.
+        error_log /dev/stderr crit;
+    }
+    location ~ ^/(operations|health|openapi|parkvision\.integration) { return 404; }
+    location / { try_files $uri $uri/ /index.html; expires -1; }
+}

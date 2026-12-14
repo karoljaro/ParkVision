@@ -1,0 +1,224 @@
+<header class="section-heading">
+  <div>
+    <p class="eyebrow">Administration</p>
+    <h1>The right people. The right access.</h1>
+    <p class="muted">Manage accounts, parking assignments and accountable decisions.</p>
+  </div>
+</header>
+<div class="segmented admin-tabs">
+  <button [class.active]="tab() === 'people'" (click)="tab.set('people')">People & access</button
+  ><button [class.active]="tab() === 'parkings'" (click)="tab.set('parkings')">
+    Parking catalog</button
+  ><button [class.active]="tab() === 'audit'" (click)="tab.set('audit'); history()">
+    Security audit
+  </button>
+</div>
+@if (message()) {
+  <p class="notice" [class.error]="failure()" [attr.role]="failure() ? 'alert' : 'status'">
+    {{ message() }}
+  </p>
+}
+@switch (tab()) {
+  @case ('people') {
+    <div class="admin-layout">
+      <div>
+        <section class="panel padded">
+          <h2>Accounts</h2>
+          @for (user of users(); track user.id) {
+            <button
+              class="user-row"
+              type="button"
+              [class.selected]="selected()?.id === user.id"
+              (click)="run(select.bind(this, user.id))"
+              [disabled]="busy()"
+            >
+              <span
+                ><strong>{{ user.username }}</strong
+                ><small>{{ user.role }} · {{ user.enabled ? 'Enabled' : 'Disabled' }}</small></span
+              ><span>↗</span>
+            </button>
+          }
+        </section>
+        <section class="panel padded create-user">
+          <h2>Create account</h2>
+          <form (ngSubmit)="createUser()">
+            <label
+              >Username<input
+                name="new-username"
+                [(ngModel)]="username"
+                required
+                maxlength="128"
+                autocomplete="off" /></label
+            ><label
+              >Initial password<input
+                name="initial-password"
+                [(ngModel)]="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="12"
+                maxlength="256"
+                required /></label
+            ><label class="check"
+              ><input name="new-administrator" type="checkbox" [(ngModel)]="administrator" />
+              Administrator</label
+            >
+            <p class="small muted">
+              Passwords need upper and lower case, a number and a symbol. Assignments are managed
+              separately.
+            </p>
+            <button class="primary" [disabled]="busy()">Create account</button>
+          </form>
+        </section>
+      </div>
+      @if (selected(); as user) {
+        <section class="panel padded selected-user">
+          <p class="eyebrow">Account access</p>
+          <h2>{{ user.username }}</h2>
+          <form (ngSubmit)="saveAccess()">
+            <div class="user-actions">
+              <label class="check"
+                ><input name="account-enabled" type="checkbox" [(ngModel)]="enabled" />
+                Enabled</label
+              ><label class="check"
+                ><input name="account-admin" type="checkbox" [(ngModel)]="roleAdmin" />
+                Administrator</label
+              >
+            </div>
+            <button class="quiet" [disabled]="busy()">Save account access</button>
+          </form>
+          <hr />
+          <h3>Parking assignments</h3>
+          @for (g of grants(); track g.parking_id) {
+            <div class="grant-row">
+              <button type="button" class="text-button" (click)="editGrant(g)">
+                {{ g.parking_id }}</button
+              ><button
+                type="button"
+                class="quiet danger"
+                (click)="revoke(g.parking_id)"
+                [disabled]="busy()"
+              >
+                Remove assignment
+              </button>
+            </div>
+          }
+          <form (ngSubmit)="saveGrant()">
+            <label
+              >Assigned parking<select name="grant-parking" [(ngModel)]="grantParking" required>
+                <option value="" disabled>Choose parking</option>
+                @for (p of parkings(); track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select></label
+            >
+            <div class="grant-flags">
+              <label class="check"
+                ><input name="configure" type="checkbox" [(ngModel)]="grant.configure" />
+                Configure</label
+              ><label class="check"
+                ><input name="approve" type="checkbox" [(ngModel)]="grant.approve" /> Approve</label
+              ><label class="check"
+                ><input name="operate" type="checkbox" [(ngModel)]="grant.operate" /> Operate</label
+              ><label class="check"
+                ><input name="history" type="checkbox" [(ngModel)]="grant.history" /> History</label
+              >
+            </div>
+            <button class="primary" [disabled]="busy() || !grantParking">Save assignment</button>
+          </form>
+          <hr />
+          <details>
+            <summary>Reset password</summary>
+            <form (ngSubmit)="reset()">
+              <label
+                >New password<input
+                  name="reset-password"
+                  type="password"
+                  [(ngModel)]="resetPassword"
+                  autocomplete="new-password"
+                  minlength="12"
+                  maxlength="256"
+                  required /></label
+              ><button class="quiet danger" [disabled]="busy()">Reset account password</button>
+            </form>
+          </details>
+        </section>
+      } @else {
+        <div class="empty-state">
+          <h2>Choose an account</h2>
+          <p>Manage its role and parking assignments here.</p>
+        </div>
+      }
+    </div>
+  }
+  @case ('parkings') {
+    <div class="two-columns">
+      <section class="panel padded">
+        <h2>Parking catalog</h2>
+        @for (p of parkings(); track p.id) {
+          <div class="user-row">
+            <span
+              ><strong>{{ p.name }}</strong
+              ><small>{{ p.id }} · {{ p.audience }}</small></span
+            ><span class="tag">{{ p.published ? 'Published' : 'Private' }}</span>
+          </div>
+        }
+      </section>
+      <section class="panel padded">
+        <h2>Create a parking</h2>
+        <form (ngSubmit)="createParking()">
+          <label
+            >Immutable parking ID<input name="parking-id" [(ngModel)]="parkingId" required /></label
+          ><label
+            >Parking name<input name="new-parking-name" [(ngModel)]="parkingName" required /></label
+          ><label
+            >Time zone<input name="new-parking-zone" [(ngModel)]="parkingZone" required /></label
+          ><label>Address<input name="new-parking-address" [(ngModel)]="parkingAddress" /></label
+          ><label
+            >Audience<select name="audience" [(ngModel)]="parkingAudience">
+              <option value="demonstration">Demonstration</option>
+              <option value="live">Live</option>
+            </select></label
+          >
+          <p class="small muted">
+            The audience is immutable. New parking is private until configured and published.
+          </p>
+          <button class="primary" [disabled]="busy()">Create private parking</button>
+        </form>
+      </section>
+    </div>
+  }
+  @case ('audit') {
+    <section class="panel padded">
+      <h2>Security & administration audit</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Actor</th>
+              <th>Parking</th>
+              <th>Action</th>
+              <th>Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of audit(); track a.id) {
+              <tr>
+                <td>{{ a.at }}</td>
+                <td>{{ a.actor_id }}</td>
+                <td>{{ a.parking_id ?? '—' }}</td>
+                <td>{{ a.action.replaceAll('_', ' ') }}</td>
+                <td>{{ a.outcome }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (nextAudit()) {
+        <button class="quiet" type="button" (click)="history(true)" [disabled]="busy()">
+          Load more records
+        </button>
+      }
+    </section>
+  }
+}

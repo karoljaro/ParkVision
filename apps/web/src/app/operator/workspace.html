@@ -1,0 +1,804 @@
+<header class="section-heading">
+  <div>
+    <p class="eyebrow">Operations workspace</p>
+    <h1>Your parking, in focus.</h1>
+    <p class="muted">Review with context. Publish with confidence.</p>
+  </div>
+  <label class="parking-picker"
+    >Parking<select
+      aria-label="Operator parking"
+      [ngModel]="parking()?.id"
+      (ngModelChange)="run(select.bind(this, $event))"
+      [disabled]="busy() || packageDirty()"
+    >
+      @for (p of parkings(); track p.id) {
+        <option [value]="p.id">{{ p.name }}</option>
+      }
+    </select></label
+  >
+</header>
+@if (message()) {
+  <p class="notice" [class.error]="failure()" [attr.role]="failure() ? 'alert' : 'status'">
+    {{ message() }}
+  </p>
+}
+@if (parking(); as p) {
+  <div class="workspace-banner">
+    <div>
+      <span class="tag" [class.demo]="p.audience === 'demonstration'">{{ p.audience }}</span>
+      <h2>{{ p.name }}</h2>
+      <p>{{ p.published ? 'Published in the public catalog' : 'Private · not published' }}</p>
+    </div>
+    <div class="workspace-pins">
+      <span
+        >Catalog revision <b>{{ p.configuration_revision ?? '—' }}</b></span
+      ><span
+        >Runtime <b>{{ deployment()?.status?.replaceAll('_', ' ') ?? 'Not configured' }}</b></span
+      ><span
+        >Map <b>{{ p.map?.revision ?? '—' }}</b></span
+      >
+    </div>
+  </div>
+  <nav class="workspace-tabs" aria-label="Parking workspace">
+    <button
+      type="button"
+      [class.active]="tab() === 'overview'"
+      [attr.aria-current]="tab() === 'overview' ? 'page' : null"
+      (click)="tab.set('overview')"
+    >
+      Overview</button
+    ><button
+      type="button"
+      [class.active]="tab() === 'drafts'"
+      [attr.aria-current]="tab() === 'drafts' ? 'page' : null"
+      (click)="tab.set('drafts')"
+    >
+      Geometry & configuration</button
+    ><button
+      type="button"
+      [class.active]="tab() === 'runtime'"
+      [attr.aria-current]="tab() === 'runtime' ? 'page' : null"
+      (click)="tab.set('runtime')"
+    >
+      Runtime & diagnostics
+    </button>
+    @if (permissions()?.history) {
+      <button
+        type="button"
+        [class.active]="tab() === 'history'"
+        [attr.aria-current]="tab() === 'history' ? 'page' : null"
+        (click)="tab.set('history'); history()"
+      >
+        Configuration history
+      </button>
+    }
+  </nav>
+  @switch (tab()) {
+    @case ('overview') {
+      <div class="two-columns">
+        <section class="panel padded">
+          <p class="eyebrow">Parking details</p>
+          <h2>A place people can find</h2>
+          <form (ngSubmit)="saveParking()">
+            <fieldset [disabled]="!permissions()?.configure || busy()">
+              <label
+                >Parking name<input
+                  name="parking-name"
+                  [(ngModel)]="name"
+                  required
+                  maxlength="160" /></label
+              ><label>Address<input name="parking-address" [(ngModel)]="address" /></label
+              ><label>Time zone<input name="parking-zone" [(ngModel)]="timeZone" required /></label>
+              <div class="field-row">
+                <label
+                  >Latitude <span class="muted">(optional)</span
+                  ><input
+                    name="parking-latitude"
+                    type="number"
+                    step="any"
+                    [(ngModel)]="latitude" /></label
+                ><label
+                  >Longitude <span class="muted">(optional)</span
+                  ><input name="parking-longitude" type="number" step="any" [(ngModel)]="longitude"
+                /></label>
+              </div>
+              <label class="check"
+                ><input name="published" type="checkbox" [(ngModel)]="published" /> Publish
+                parking</label
+              >
+              <p class="small muted">
+                Publish real coordinates only. Local plans can work without a geographic location.
+              </p>
+              <button class="primary" type="submit">Save parking details</button>
+            </fieldset>
+          </form>
+        </section>
+        <div class="stack">
+          <section class="panel padded">
+            <p class="eyebrow">Your access</p>
+            <h2>Clear responsibilities</h2>
+            <div class="permission-list">
+              @for (flag of ['configure', 'approve', 'operate', 'history']; track flag) {
+                <div>
+                  <span>{{ flag }}</span
+                  ><span [class]="$any(permissions())?.[flag] ? 'permission-yes' : 'muted'">{{
+                    $any(permissions())?.[flag] ? '✓ Allowed' : '— Read only'
+                  }}</span>
+                </div>
+              }
+            </div>
+            <p class="small muted">Permissions are checked by the server on each action.</p>
+          </section>
+          <section class="panel padded">
+            <p class="eyebrow">Configuration coverage</p>
+            <h2>{{ cameras().length }} camera configurations</h2>
+            @for (camera of cameras(); track camera.camera_id) {
+              <div class="camera-row">
+                <strong>{{ camera.camera_id }}</strong
+                ><span>Revision {{ camera.configuration_revision }}</span
+                ><code>{{ camera.source_sha256.slice(0, 16) }}…</code>
+              </div>
+            }
+            <p class="small muted">
+              Configuration presence does not establish fresh observations or live qualification.
+            </p>
+          </section>
+        </div>
+      </div>
+    }
+    @case ('drafts') {
+      <div class="draft-layout">
+        <aside class="panel draft-list">
+          <div class="list-heading">
+            <h3>Configuration drafts</h3>
+            @if (permissions()?.configure) {
+              <button
+                type="button"
+                class="quiet"
+                (click)="newDraft()"
+                [disabled]="busy() || packageDirty()"
+              >
+                + New draft
+              </button>
+            }
+          </div>
+          @for (d of drafts(); track d.id) {
+            <button
+              type="button"
+              class="draft-item"
+              [class.selected]="draft()?.id === d.id"
+              (click)="run(openDraft.bind(this, d.id))"
+              [disabled]="busy() || packageDirty()"
+            >
+              <span class="tag">{{ d.state.replaceAll('_', ' ') }}</span
+              ><strong>Draft {{ d.id.slice(0, 8) }}</strong
+              ><small>Version {{ d.version }} · {{ d.created_at.slice(0, 10) }}</small>
+            </button>
+          } @empty {
+            <p class="padded muted small">Import a SpatialMap to prepare the first draft.</p>
+          }
+        </aside>
+        <div class="stack draft-editor">
+          <section class="panel padded">
+            <div class="editor-heading">
+              <div>
+                <p class="eyebrow">
+                  {{ draft() ? 'Draft ' + draft()!.id.slice(0, 8) : 'New configuration draft' }}
+                </p>
+                <h2>Shape the parking plan</h2>
+              </div>
+              @if (draft()) {
+                <span class="tag"
+                  >{{ draft()!.state.replaceAll('_', ' ') }} · v{{ draft()!.version }}</span
+                >
+              }
+            </div>
+            <p class="muted small">
+              Import the exact SpatialMap and settings documents. Review the real geometry below,
+              then prepare, approve and activate a revision.
+            </p>
+            <fieldset [disabled]="!editable() || busy()">
+              <div class="field-row">
+                <label class="file-input"
+                  >SpatialMap document<input
+                    type="file"
+                    accept=".json,application/json"
+                    aria-label="Import SpatialMap"
+                    (change)="importFile($event, 'source')" /></label
+                ><label class="file-input"
+                  >Settings document<input
+                    type="file"
+                    accept=".json,application/json"
+                    aria-label="Import settings"
+                    (change)="importFile($event, 'settings')"
+                /></label>
+              </div>
+              <details>
+                <summary>Exact source documents</summary>
+                <label
+                  >SpatialMap JSON<textarea
+                    rows="10"
+                    aria-label="SpatialMap JSON"
+                    [ngModel]="source()"
+                    (ngModelChange)="editSource($event)"
+                    spellcheck="false"
+                  ></textarea></label
+                ><label
+                  >Settings JSON<textarea
+                    rows="8"
+                    aria-label="Settings JSON"
+                    [ngModel]="settings()"
+                    (ngModelChange)="editSettings($event)"
+                    spellcheck="false"
+                  ></textarea>
+                </label>
+              </details>
+              <div class="button-row">
+                <button
+                  type="button"
+                  class="quiet"
+                  (click)="run(validate.bind(this))"
+                  [disabled]="!source() || !settings()"
+                >
+                  Validate draft</button
+                ><button
+                  type="button"
+                  class="primary"
+                  (click)="saveDraft()"
+                  [disabled]="!source() || !settings()"
+                >
+                  {{ draft() ? 'Save draft changes' : 'Create draft' }}
+                </button>
+                @if (dirty()) {
+                  <span class="small muted">Unsaved changes</span>
+                }
+              </div>
+            </fieldset>
+            @if (draft()) {
+              <p class="hash-line">
+                Document commitment <code>{{ draft()!.sha256 }}</code>
+              </p>
+            }
+          </section>
+          @if (preview(); as map) {
+            <section class="panel geometry-preview">
+              <div class="padded">
+                <p class="eyebrow">Visual inspection</p>
+                <h2>{{ map.slots.length }} spaces · {{ map.areas.length }} areas</h2>
+                <p class="small muted">
+                  Select any spatial element to inspect or edit its geometry. Source provenance
+                  remains separate from your approval.
+                </p>
+              </div>
+              <pv-parking-plan
+                [map]="map"
+                [editable]="true"
+                [graphPreview]="routingPreview()?.graph ?? null"
+                [closedEdges]="routingPreview()?.closedEdges ?? []"
+                (featureSelected)="chooseFeature($event)"
+              />
+              @if (selectedFeature(); as f) {
+                <div class="padded">
+                  <h3>{{ f.kind }} / {{ f.id }}</h3>
+                  <fieldset [disabled]="!editable() || busy()">
+                    <div class="field-row">
+                      <label
+                        >Kind<select [(ngModel)]="featureKind" (ngModelChange)="geometryChanged()">
+                          @for (
+                            kind of [
+                              'slot',
+                              'boundary',
+                              'driveable',
+                              'lane',
+                              'entrance',
+                              'exit',
+                              'obstacle',
+                              'connection',
+                            ];
+                            track kind
+                          ) {
+                            <option [value]="kind">{{ kind }}</option>
+                          }
+                        </select></label
+                      ><label
+                        >Shape<select
+                          [(ngModel)]="featureShape"
+                          (ngModelChange)="geometryChanged()"
+                        >
+                          @for (shape of ['Point', 'LineString', 'Polygon']; track shape) {
+                            <option [value]="shape">{{ shape }}</option>
+                          }
+                        </select></label
+                      >
+                    </div>
+                    <div class="field-row">
+                      <label
+                        >Slot ID<input
+                          [(ngModel)]="featureSlot"
+                          (ngModelChange)="geometryChanged()" /></label
+                      ><label
+                        >Orientation (degrees)<input
+                          type="number"
+                          [(ngModel)]="featureOrientation"
+                          (ngModelChange)="geometryChanged()"
+                      /></label>
+                    </div>
+                    <label
+                      >Coordinates [x, y]<textarea
+                        rows="5"
+                        [(ngModel)]="coordinates"
+                        (ngModelChange)="geometryChanged()"
+                        spellcheck="false"
+                      ></textarea>
+                    </label>
+                    <p class="small muted">
+                      Area {{ f.area_id }} · source status {{ f.provenance.status }} ·
+                      {{ f.provenance.extrapolated ? 'extrapolated' : 'not extrapolated' }}
+                    </p>
+                    <button class="quiet" type="button" (click)="applyGeometry()">
+                      Apply geometry edit
+                    </button>
+                  </fieldset>
+                </div>
+              }
+            </section>
+          }
+          <section class="panel padded">
+            <details>
+              <summary>Road entrances, graph & closures</summary>
+              <p class="small muted">
+                These are the existing M5 settings. Changes require a new saved draft, approval and
+                activation. Coordinates of road bindings are WGS84; local graph points remain in
+                their own frames.
+              </p>
+              <fieldset [disabled]="!editable() || busy()">
+                <label
+                  >Directed graph JSON<textarea
+                    rows="10"
+                    [(ngModel)]="graphText"
+                    (ngModelChange)="routingChanged()"
+                    spellcheck="false"
+                  ></textarea></label
+                ><label
+                  >Entrance bindings JSON<textarea
+                    rows="8"
+                    [(ngModel)]="entrancesText"
+                    (ngModelChange)="routingChanged()"
+                    spellcheck="false"
+                  ></textarea></label
+                ><label
+                  >Closed edge IDs <span class="muted">(one per line)</span
+                  ><textarea
+                    rows="3"
+                    [(ngModel)]="closedEdges"
+                    (ngModelChange)="routingChanged()"
+                    spellcheck="false"
+                  ></textarea></label
+                ><button class="quiet" type="button" (click)="applyRouting()">
+                  Apply routing edits to settings
+                </button>
+              </fieldset>
+            </details>
+          </section>
+          @if (draft()) {
+            <section class="panel padded">
+              <p class="eyebrow">Prepare runtime</p>
+              <h2>The package behind the plan</h2>
+              <p class="small muted">
+                Bind approved camera configurations to the already enrolled Agent and its original
+                local source profile. Source credentials stay on the Agent.
+              </p>
+              <fieldset [disabled]="!editable() || busy()">
+                <div class="field-row">
+                  <label
+                    >Agent ID<input
+                      [ngModel]="package.agent_id"
+                      (ngModelChange)="updatePackage('agent_id', $event)" /></label
+                  ><label
+                    >Original source profile SHA256<input
+                      [ngModel]="package.source_profile_sha256"
+                      (ngModelChange)="updatePackage('source_profile_sha256', $event)"
+                      pattern="[a-f0-9]{64}"
+                  /></label>
+                </div>
+                <div class="field-row">
+                  <label
+                    >Mode<select
+                      [ngModel]="package.mode"
+                      (ngModelChange)="updatePackage('mode', $event)"
+                    >
+                      <option>offline</option>
+                      <option>paced</option>
+                      <option>rtsp</option>
+                    </select></label
+                  ><label
+                    >Source class<select
+                      [ngModel]="package.source_class"
+                      (ngModelChange)="updatePackage('source_class', $event)"
+                    >
+                      <option>demonstration</option>
+                      <option>replay</option>
+                      <option>live</option>
+                    </select></label
+                  >
+                </div>
+                @for (camera of package.cameras; track $index; let i = $index) {
+                  <div class="runtime-camera">
+                    <div class="field-row">
+                      <label
+                        >Camera ID<input
+                          [ngModel]="camera.camera_id"
+                          (ngModelChange)="updateCamera(i, 'camera_id', $event)" /></label
+                      ><label
+                        >Configuration kind<select
+                          [ngModel]="camera.configuration_kind"
+                          (ngModelChange)="updateCamera(i, 'configuration_kind', $event)"
+                        >
+                          <option>approved</option>
+                          <option>labelme</option>
+                        </select></label
+                      ><label
+                        >Trust mode<select
+                          [ngModel]="camera.trust_mode"
+                          (ngModelChange)="updateCamera(i, 'trust_mode', $event)"
+                        >
+                          <option>demonstration</option>
+                          <option>qualified</option>
+                        </select></label
+                      >
+                    </div>
+                    <label
+                      >Configuration file<input
+                        type="file"
+                        accept=".json,application/json"
+                        (change)="cameraFile($event, i)"
+                    /></label>
+                    <details>
+                      <summary>Exact camera configuration</summary>
+                      <textarea
+                        rows="5"
+                        aria-label="Camera configuration JSON"
+                        [ngModel]="camera.configuration_utf8"
+                        (ngModelChange)="updateCamera(i, 'configuration_utf8', $event)"
+                      ></textarea>
+                    </details>
+                    <button type="button" class="quiet danger" (click)="removeCamera(i)">
+                      Remove camera
+                    </button>
+                  </div>
+                }
+                <button type="button" class="quiet" (click)="addCamera()">
+                  + Add camera configuration
+                </button>
+                @for (s of package.slots; track s.slot_id; let i = $index) {
+                  <label
+                    >Authority for {{ s.slot_id
+                    }}<select
+                      [ngModel]="s.authority_camera_id"
+                      (ngModelChange)="updateAuthority(i, $event)"
+                    >
+                      <option [ngValue]="null">No authority camera</option>
+                      @for (c of package.cameras; track $index) {
+                        <option [value]="c.camera_id">{{ c.camera_id }}</option>
+                      }
+                    </select></label
+                  >
+                }
+                <button type="button" class="primary" (click)="savePackage()" [disabled]="dirty()">
+                  Prepare runtime package
+                </button>
+              </fieldset>
+              @if (packageDirty()) {
+                <p class="notice" role="status">
+                  Unsaved runtime package changes. Prepare the package or discard these edits before
+                  approval.
+                </p>
+                <button class="quiet" type="button" (click)="discardPackage()" [disabled]="busy()">
+                  Discard package edits
+                </button>
+              }
+              @if (draft()!.runtime_package; as runtime) {
+                <p class="hash-line">
+                  Package {{ runtime.bytes }} bytes <code>{{ runtime.sha256 }}</code>
+                </p>
+              }
+            </section>
+            <section class="panel padded approval-panel">
+              <p class="eyebrow">Review / approve / activate</p>
+              <h2>A deliberate next step</h2>
+              @if (!draft()!.approval) {
+                <p class="small muted">
+                  Approval binds these exact documents and the runtime package. An approved draft is
+                  immutable.
+                </p>
+                @if (!draft()!.runtime_package) {
+                  <p class="notice">
+                    No runtime package is attached. Catalog-only activation will remain awaiting
+                    configuration.
+                  </p>
+                }
+                @if (pendingGeometry() || pendingRouting()) {
+                  <p class="notice">
+                    Apply and save pending geometry or routing edits before review.
+                  </p>
+                }
+                @if (!permissions()?.approve) {
+                  <p class="small muted">
+                    Approval requires the approve permission for this parking.
+                  </p>
+                }
+                <fieldset [disabled]="!permissions()?.approve || busy() || reviewDirty()">
+                  <label
+                    >Decision comment<textarea
+                      rows="3"
+                      [(ngModel)]="comment"
+                      maxlength="2000"
+                      placeholder="What did you review?"
+                      aria-label="Approval comment"
+                    ></textarea>
+                  </label>
+                  @if (!reviewDirty() && !busy()) {
+                    <label class="check"
+                      ><input
+                        type="checkbox"
+                        [checked]="confirmed"
+                        (change)="confirmed = $any($event.target).checked"
+                      />
+                      I reviewed this saved geometry, routing settings and runtime package.</label
+                    >
+                  } @else {
+                    <label class="check"
+                      ><input type="checkbox" disabled /> I reviewed this saved geometry, routing
+                      settings and runtime package.</label
+                    >
+                  }
+                  <button
+                    class="primary"
+                    type="button"
+                    (click)="approve()"
+                    [disabled]="!confirmed || !comment.trim()"
+                  >
+                    Approve this version
+                  </button>
+                </fieldset>
+              } @else {
+                <p>
+                  ✓ Approved by {{ draft()!.approval!.actor_id }} on {{ draft()!.approval!.at }}
+                </p>
+                <blockquote>{{ draft()!.approval!.comment }}</blockquote>
+                <button
+                  class="primary"
+                  type="button"
+                  (click)="activate()"
+                  [disabled]="!permissions()?.operate || busy() || draft()!.state !== 'approved'"
+                >
+                  Activate approved revision
+                </button>
+                <p class="small muted">
+                  Activation changes the catalog and requests runtime reconciliation. Only matching
+                  observed pins establish runtime active.
+                </p>
+              }
+            </section>
+          }
+        </div>
+      </div>
+    }
+    @case ('runtime') {
+      <section class="panel padded">
+        <div class="editor-heading">
+          <div>
+            <p class="eyebrow">Desired / observed</p>
+            <h2>Runtime, without guesswork</h2>
+          </div>
+          <button
+            class="quiet"
+            type="button"
+            (click)="run(refreshRuntime.bind(this))"
+            [disabled]="busy()"
+          >
+            Refresh status
+          </button>
+        </div>
+        @if (runtimeError()) {
+          <p class="notice error" role="alert">{{ runtimeError() }}</p>
+        }
+        @if (commandError()) {
+          <p class="notice error" role="alert">{{ commandError() }}</p>
+        }
+        @if (deployment(); as d) {
+          <div class="runtime-state">
+            <span class="runtime-symbol">{{
+              d.status === 'active' ? '✓' : d.status === 'reconciling' ? '↻' : '○'
+            }}</span>
+            <div>
+              <h3>{{ d.status.replaceAll('_', ' ') }}</h3>
+              <p>Catalog: {{ d.catalog_status }} · configuration {{ d.configuration_revision }}</p>
+              @if (d.failure_code) {
+                <p class="error-text" role="alert">{{ d.failure_code.replaceAll('_', ' ') }}</p>
+              }
+            </div>
+          </div>
+          <div class="two-columns pins">
+            <div>
+              <h3>Desired configuration</h3>
+              @if (d.desired; as desired) {
+                <dl>
+                  <dt>Agent</dt>
+                  <dd>{{ desired.agent_id }}</dd>
+                  <dt>Generation</dt>
+                  <dd>{{ desired.generation }}</dd>
+                  <dt>Package</dt>
+                  <dd>
+                    <code>{{ desired.package_sha256 }}</code>
+                  </dd>
+                  <dt>Reconcile deadline</dt>
+                  <dd>{{ desired.deadline }}</dd>
+                </dl>
+              } @else {
+                <p class="muted">Awaiting configuration package.</p>
+              }
+            </div>
+            <div>
+              <h3>Observed runtime</h3>
+              @if (d.observed; as observed) {
+                <dl>
+                  <dt>Generation</dt>
+                  <dd>{{ observed.generation }}</dd>
+                  <dt>Run</dt>
+                  <dd>{{ observed.run_id }}</dd>
+                  <dt>Package</dt>
+                  <dd>
+                    <code>{{ observed.package_sha256 }}</code>
+                  </dd>
+                  <dt>Durable commit</dt>
+                  <dd>{{ observed.commit_sequence }}</dd>
+                </dl>
+              } @else {
+                <p class="muted">No matching runtime observation yet.</p>
+              }
+            </div>
+          </div>
+          <div class="button-row">
+            @if (permissions()?.operate && d.desired) {
+              <button
+                type="button"
+                class="primary"
+                (click)="retry()"
+                [disabled]="busy() || d.status === 'reconciling'"
+              >
+                Retry reconciliation
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="empty-state">
+            <h3>No active deployment</h3>
+            <p>Approve and activate a configuration to see reconciliation here.</p>
+          </div>
+        }
+        <p class="notice">
+          Catalog activation and runtime activation are different states. Runtime active does not
+          certify fresh CV observations.
+        </p>
+        @if (!permissions()?.operate) {
+          <p class="small muted">Runtime commands and activation require the operate permission.</p>
+        }
+        @if (!deployment()?.desired && !binding()) {
+          <p class="small muted">
+            Prepare, approve and activate a runtime package before sending Engine commands.
+          </p>
+        }
+        <div class="button-row">
+          @for (action of ['start', 'stop', 'restart']; track action) {
+            <button
+              type="button"
+              class="quiet"
+              [class.danger]="action === 'stop'"
+              (click)="sendCommand($any(action))"
+              [disabled]="
+                !permissions()?.operate || busy() || (!deployment()?.desired && !binding())
+              "
+            >
+              {{ action }} Engine
+            </button>
+          }
+        </div>
+        @if (command) {
+          <p role="status">
+            Command {{ command.id }} · <strong>{{ command.status }}</strong> · deadline
+            {{ command.deadline }}
+          </p>
+        }
+      </section>
+      <section class="panel padded">
+        <h2>Configuration timeline</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Revision</th>
+                <th>Catalog</th>
+                <th>Runtime</th>
+                <th>Activated at</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of deployments(); track d.id) {
+                <tr>
+                  <td>{{ d.configuration_revision }}</td>
+                  <td>{{ d.catalog_status }}</td>
+                  <td>{{ d.status.replaceAll('_', ' ') }}</td>
+                  <td>{{ d.at }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      @if (permissions()?.approve && permissions()?.operate && !deployment()?.desired) {
+        <section class="panel padded">
+          <details>
+            <summary>Preprovisioned runtime binding</summary>
+            <p class="small muted">
+              For existing local units only. Package-managed deployments use the approved package
+              workflow above.
+            </p>
+            <label>Agent ID<input [(ngModel)]="legacyAgent" /></label
+            ><label>Manifest SHA256<input [(ngModel)]="legacyManifest" /></label
+            ><label
+              >Existing integration policy JSON<textarea
+                rows="6"
+                [(ngModel)]="legacyPolicy"
+              ></textarea></label
+            ><button type="button" class="quiet" (click)="bindRuntime()" [disabled]="busy()">
+              Approve runtime binding
+            </button>
+          </details>
+        </section>
+      }
+    }
+    @case ('history') {
+      <section class="panel padded">
+        <p class="eyebrow">Accountable changes</p>
+        <h2>Configuration audit</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of audit(); track a.id) {
+                <tr>
+                  <td>{{ a.at }}</td>
+                  <td>{{ a.actor_id }}</td>
+                  <td>{{ a.action.replaceAll('_', ' ') }}</td>
+                  <td>{{ a.outcome }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">No audit records in this page.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (nextAudit()) {
+          <button class="quiet" (click)="history(true)" [disabled]="busy()">
+            Load more records
+          </button>
+        }
+      </section>
+    }
+  }
+} @else if (!busy()) {
+  <div class="empty-state">
+    <h2>No assigned parking</h2>
+    <p>Your administrator can assign parking access to your account.</p>
+  </div>
+}

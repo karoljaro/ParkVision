@@ -1,0 +1,5 @@
+**
+!Containerfile
+!nginx.conf.template
+!dist
+!dist/**
