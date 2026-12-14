@@ -29,7 +29,7 @@ public static partial class ManagementEndpoints
         auth.MapGet("/csrf",(HttpContext h,IAntiforgery a)=>Results.Ok(new CsrfToken(a.GetAndStoreTokens(h).RequestToken!,"X-CSRF-TOKEN"))).Contract<CsrfToken>("getCsrfToken");
         MapAccountSecurity(auth,app);
         auth.MapPost("/login",Login).RequireRateLimiting("identity-login").Contract<UserSession>("login");
-        auth.MapGet("/me",async(HttpContext h,ManagementService s,CancellationToken ct)=> {var u=await s.User(h,ct);return Results.Ok(new UserSession(u.Id,u.UserName!,u.Administrator?"administrator":"operator"));}).RequireAuthorization().Contract<UserSession>("currentSession");
+        auth.MapGet("/me",async(HttpContext h,ManagementService s,CancellationToken ct)=> {var u=await s.User(h,ct);return Results.Ok(new UserSession(u.Id,u.UserName!,u.Administrator?"administrator":"operator",u.TwoFactorEnabled));}).RequireAuthorization().Contract<UserSession>("currentSession");
         auth.MapPost("/logout",async(HttpContext h,ManagementService s,SignInManager<OperatorUser> sign,UserManager<OperatorUser> users,CancellationToken ct)=>
         {
             await using var transaction=await s.Db.Database.BeginTransactionAsync(ct);
@@ -128,6 +128,13 @@ public static partial class ManagementEndpoints
         {var d=await s.Db.Drafts.SingleOrDefaultAsync(d=>d.Id==draftId&&d.ParkingId==id,token)??throw new ManagementProblem(404,"draft_not_found");ManagementService.Match(h,ManagementService.DraftTag(d));if(body.Sha256!=d.Sha256||body.Comment.Length is <1 or >2000)throw new ManagementProblem(422,"approval_binding_required");_ =ManagementService.Validate(new(Encoding.UTF8.GetString(d.Source),Encoding.UTF8.GetString(d.Settings)),id);if(await s.Db.Approvals.AnyAsync(a=>a.DraftId==draftId,token))throw new ManagementProblem(409,"draft_already_approved");var package=await ConfigurationPackages.Summary(s.Runtime(),d.Id,token);if(body.RuntimePackageSha256!=package?.Sha256)throw new ManagementProblem(422,"approval_package_binding_required");s.Db.Approvals.Add(new DraftApproval{DraftId=d.Id,Version=d.Version,Sha256=d.Sha256,RuntimePackageSha256=package?.Sha256,ActorId=ManagementService.Actor(h),At=DateTime.UtcNow,Comment=body.Comment});await s.Db.SaveChangesAsync(token);return await s.DraftView(d,token);},ct);}).Contract<DraftDto>("approveDraft");
         op.MapPost("/parkings/{parkingId}/deployments",async(string parkingId,DeploymentRequest body,HttpContext h,ManagementService s,CancellationToken ct)=>
         {var id=DomainId.Decode(parkingId);return await s.Mutate(h,id,"operate","activate_configuration",token=>s.Activate(h,id,body,token),ct);}).Contract<DeploymentDto>("activateConfiguration");
+        op.MapGet("/parkings/{parkingId}/deployments",async(string parkingId,HttpContext h,ManagementService s,CancellationToken ct)=>
+        {
+            var id=DomainId.Decode(parkingId);await using var transaction=await s.Begin(h,id,"read",ct);
+            var rows=await s.Db.Deployments.AsNoTracking().Where(d=>d.ParkingId==id).OrderByDescending(d=>d.ConfigurationRevision).Take(50).ToArrayAsync(ct);
+            var result=new List<DeploymentDto>();foreach(var row in rows)result.Add(await s.DeploymentView(row,ct));
+            h.Response.Headers.CacheControl="no-store";return Results.Ok(result.ToArray());
+        }).Contract<DeploymentDto[]>("listConfigurationDeployments");
         op.MapGet("/parkings/{parkingId}/operations/{operationId:guid}",async(string parkingId,Guid operationId,HttpContext h,ManagementService s,CancellationToken ct)=>
         {var id=DomainId.Decode(parkingId);await using var tx=await s.Begin(h,id,"read",ct);var d=await s.Db.Deployments.AsNoTracking().SingleOrDefaultAsync(d=>d.Id==operationId&&d.ParkingId==id,ct)??throw new ManagementProblem(404,"operation_not_found");return Results.Ok(await s.DeploymentView(d,ct));}).Contract<DeploymentDto>("getConfigurationOperation");
         op.MapGet("/parkings/{parkingId}/history",async(string parkingId,HttpContext h,ManagementService s,CancellationToken ct,long after=0,int limit=50)=>
@@ -154,7 +161,7 @@ public static partial class ManagementEndpoints
         s.Db.Audit.Add(new AuditEntry{ActorId=u?.Id??"anonymous",Action="login",Target=u?.Id??"unknown",Outcome=result.Succeeded?"succeeded":"denied",At=DateTime.UtcNow});
         await s.Db.SaveChangesAsync(ct);await tx.CommitAsync(CancellationToken.None);
         if(!result.Succeeded)throw new ManagementProblem(401,mfaRequired?"mfa_required":"invalid_credentials");
-        await sign.SignInAsync(u!,false);return Results.Ok(new UserSession(u!.Id,u.UserName!,u.Administrator?"administrator":"operator"));
+        await sign.SignInAsync(u!,false);return Results.Ok(new UserSession(u!.Id,u.UserName!,u.Administrator?"administrator":"operator",u.TwoFactorEnabled));
     }
     static async Task<IResult> Patch(string parkingId,ParkingWrite body,HttpContext h,ManagementService s,CancellationToken ct)
     {
@@ -206,7 +213,7 @@ public static partial class ManagementEndpoints
             if(generation>ulong.MaxValue)throw new ManagementProblem(409,"generation_exhausted");
             // Remote execution selects a pre-provisioned immutable manifest only.
             // Never send opaque request bytes, URLs, paths or executable content.
-            var command=new Command{CommandId=Guid.NewGuid().ToString("N"),ParkingId=id,InstallationEpoch=epoch.ToString(),FencingGeneration=(ulong)generation,DesiredRevision=body.ManifestSha256,Kind=kind,DeadlineUtc=DateTime.UtcNow.AddSeconds(30).ToString("O")};
+            var command=new Command{CommandId=Guid.NewGuid().ToString("N"),ParkingId=id,InstallationEpoch=epoch.ToString(),FencingGeneration=(ulong)generation,DesiredRevision=body.ManifestSha256,Kind=kind,DeadlineUtc=ConfigurationReconcile.Deadline(DateTime.UtcNow,30).ToString("O")};
             if(managed is not null)command.Configuration=new ConfigurationTarget{DeploymentId=deployment!.Id.ToString("D"),PackageSha256=ByteString.CopyFrom(Convert.FromHexString(managed.Sha256)),ConfigurationRevision=(uint)deployment.ConfigurationRevision};
             await it.Execute("INSERT INTO engine_integration.control_commands(command_id,agent_id,parking_id,command_wire,deadline) VALUES(@p0,@p1,@p2,@p3,@p4)",token,command.CommandId,body.AgentId,id,command.ToByteArray(),DateTime.Parse(command.DeadlineUtc).ToUniversalTime());
             return new CommandDto(command.CommandId,id,"pending",DateTime.Parse(command.DeadlineUtc).ToUniversalTime());

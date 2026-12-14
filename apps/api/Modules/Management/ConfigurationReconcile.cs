@@ -10,6 +10,12 @@ namespace ParkVision.Api.Modules.Management;
 public sealed record ReconcileRow(Guid DeploymentId,string ParkingId,string AgentId,string Sha256,byte[] Wire,string Epoch,decimal Generation,string CommandId,DateTime Deadline,string Status,string DesiredState,byte[]? Observed,string? FailureCode);
 public static class ConfigurationReconcile
 {
+    // Protobuf and PostgreSQL use the accepted microsecond time contract.
+    // Floor locally created deadlines as well; DateTime.UtcNow can have 100ns ticks.
+    public static DateTime Deadline(DateTime utcNow,int seconds)
+    {
+        var target=utcNow.AddSeconds(seconds);return new(target.Ticks/10*10,DateTimeKind.Utc);
+    }
     // bytea is read separately: PostgreSQL JSON's bytea encoding is not base64.
     public static async Task<ReconcileRow?> Row(IntegrationTransaction tx,Guid id,CancellationToken ct,bool includeWire=false)
     {
@@ -35,7 +41,7 @@ public static class ConfigurationReconcile
         if(generation>ulong.MaxValue)throw new ManagementProblem(409,"generation_exhausted");
         // Reserve a monotonic floor; only a target-bound Open may acquire the next grant.
         await tx.Execute("UPDATE engine_integration.authority SET generation=@p1 WHERE parking_id=@p0",ct,deployment.ParkingId,generation-1);
-        var deadline=DateTime.UtcNow.AddSeconds(180);var command=new Command{CommandId=Guid.NewGuid().ToString("N"),ParkingId=deployment.ParkingId,InstallationEpoch=epoch.ToString(),FencingGeneration=(ulong)generation,DesiredRevision=sha,Kind=CommandKind.ApplyConfiguration,DeadlineUtc=deadline.ToString("O"),Configuration=new ConfigurationTarget{DeploymentId=deployment.Id.ToString("D"),PackageSha256=ByteString.CopyFrom(Convert.FromHexString(sha)),ConfigurationRevision=(uint)deployment.ConfigurationRevision}};
+        var deadline=Deadline(DateTime.UtcNow,180);var command=new Command{CommandId=Guid.NewGuid().ToString("N"),ParkingId=deployment.ParkingId,InstallationEpoch=epoch.ToString(),FencingGeneration=(ulong)generation,DesiredRevision=sha,Kind=CommandKind.ApplyConfiguration,DeadlineUtc=deadline.ToString("O"),Configuration=new ConfigurationTarget{DeploymentId=deployment.Id.ToString("D"),PackageSha256=ByteString.CopyFrom(Convert.FromHexString(sha)),ConfigurationRevision=(uint)deployment.ConfigurationRevision}};
         await tx.Execute("""
             UPDATE engine_integration.grants SET enabled=false WHERE parking_id=@p0 AND agent_id<>@p1;
             INSERT INTO engine_integration.grants(agent_id,parking_id,policy) VALUES(@p1,@p0,@p2::jsonb) ON CONFLICT(agent_id,parking_id) DO UPDATE SET policy=EXCLUDED.policy,enabled=true;

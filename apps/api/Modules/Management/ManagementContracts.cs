@@ -3,7 +3,7 @@ namespace ParkVision.Api.Modules.Management;
 
 public sealed record CsrfToken(string Token, string HeaderName);
 public sealed record LoginRequest(string Username, string Password, string? TwoFactorCode = null);
-public sealed record UserSession(string UserId, string Username, string Role);
+public sealed record UserSession(string UserId, string Username, string Role, bool MfaEnabled);
 public sealed record CreateUserRequest(string Username, string Password, bool Administrator);
 public sealed record UserAccessRequest(bool Enabled, bool Administrator);
 public sealed record GrantRequest(bool Configure, bool Approve, bool Operate, bool History);

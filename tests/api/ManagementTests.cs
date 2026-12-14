@@ -8,6 +8,30 @@ namespace ParkVision.Api.Tests;
 
 public sealed class ManagementTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SessionProjectionExposesAuthoritativeMfaFlagWithoutSecrets(bool enabled)
+    {
+        var session=new UserSession("user-id","test-user","operator",enabled);
+        using var json=System.Text.Json.JsonDocument.Parse(WireJson.Bytes(session));
+        Assert.Equal(enabled,json.RootElement.GetProperty("mfa_enabled").GetBoolean());
+        Assert.Equal(new[]{"mfa_enabled","role","user_id","username"},json.RootElement.EnumerateObject().Select(p=>p.Name).OrderBy(n=>n).ToArray());
+    }
+
+    [Theory]
+    [InlineData(1,30)]
+    [InlineData(9,30)]
+    [InlineData(1,180)]
+    [InlineData(9,180)]
+    public void LocallyCreatedCommandDeadlinesRoundTripTheStrictWireParser(int extraTicks,int seconds)
+    {
+        var now=new DateTime(2026,12,13,12,0,0,DateTimeKind.Utc).AddTicks(extraTicks);
+        Assert.Throws<InvalidDataException>(()=>ParkVision.Api.Modules.EngineIntegration.PublicationValidator.Time(now.AddSeconds(seconds).ToString("O")));
+        var deadline=ConfigurationReconcile.Deadline(now,seconds);
+        Assert.Equal(deadline,ParkVision.Api.Modules.EngineIntegration.PublicationValidator.Time(deadline.ToString("O")));
+        Assert.True(deadline<=now.AddSeconds(seconds));Assert.InRange(now.AddSeconds(seconds).Ticks-deadline.Ticks,0,9);
+    }
     static (string Parking,byte[] Source,byte[] Settings) Fixture()
     {
         var root=Path.Combine(AppContext.BaseDirectory,"fixtures");
