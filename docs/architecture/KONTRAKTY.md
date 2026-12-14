@@ -1,5 +1,10 @@
 # ParkVision v0.4 — kontrakty integracyjne i scenariusze
 
+> Current delivery: M0–M6 accepted; M7 academic release candidate uses the existing
+> system and contracts. Historical design/status sections below retain their dates.
+> [M7 operations](../operations/SYSTEM.md), [release inventory](../operations/RELEASE.md),
+> [ADR022](adr/022-operations-release.md). No LIVE/field or independent M7 acceptance is implied.
+
 > M2.0: [ADR018](adr/018-grpc-integration.md) zastępuje projekt HTTP/JSON wewnętrznym gRPC/Protobuf. Poniższe sekcje 2–5 opisują docelowe M2.1/M2.2; działający backend nadal obejmuje tylko M0/M1. PoC nie jest produkcyjnym ingestem.
 
 > Aktualizacja Engine v0.3.3: [ADR017](adr/017-publication-identity.md) definiuje source v2 i ma pierwszeństwo w zakresie atomowej tożsamości publikacji.

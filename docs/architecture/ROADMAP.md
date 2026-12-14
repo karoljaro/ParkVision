@@ -204,3 +204,14 @@ parking/Availability fixtures. This does not certify live CV, field-safe access,
 turn-by-turn guidance, WAN/GPU/soak/SSE capacity or a geography joining the two
 independent demonstrators. M6/Angular and Analytics have not started. The
 implementation verdict and exact evidence are kept in the external M5 report.
+
+## M7 — academic release candidate (14 December 2026)
+
+The explicit M7 assignment extends existing Compose/local.py operations with
+private isolated installations, containerized Agent/Engine and GPU/CPU profiles,
+measured host chrony proof, ordered lifecycle/diagnostics and consistent backup
+with distinct-DB/epoch-rotated restore. [ADR022](adr/022-operations-release.md)
+and [SYSTEM.md](../operations/SYSTEM.md) describe the delivered interface.
+Real recorded Engine→Angular demonstration, restore results and terminal M7 verdict
+are recorded in a new external execution report. No repeated broad audit,
+independent review, field/LIVE certification, Analytics, Git tag or publishing.

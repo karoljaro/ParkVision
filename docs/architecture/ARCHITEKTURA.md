@@ -1,5 +1,10 @@
 # ParkVision v0.4 — System Architecture & Technology Selection
 
+> Current delivery: M0–M6 accepted; M7 academic release candidate uses the existing
+> system and contracts. Historical design/status sections below retain their dates.
+> [M7 operations](../operations/SYSTEM.md), [release inventory](../operations/RELEASE.md),
+> [ADR022](adr/022-operations-release.md). No LIVE/field or independent M7 acceptance is implied.
+
 > M2.0, 10 grudnia 2026: [ADR018](adr/018-grpc-integration.md) i sekcje M2.0 poniżej zastępują wcześniejszy wybór HTTP, potrzebę FastAPI i retencję90 dni. Wdrożone: M0/M1 i niezależny Engine0.3.3. Zweryfikowane eksperymentalnie: Python3.15 ↔ ASP.NET Core11 gRPC/mTLS. Projekt usług i historii oczekuje niezależnego review; M2.1–M3.2 nie są zaimplementowane.
 
 > Aktualizacja Engine v0.3.3: [ADR017](adr/017-publication-identity.md) wdraża tożsamość publikacji source v2 przed Package 2; dalsze analizy baseline v0.3.2 poniżej są historyczne.
