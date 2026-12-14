@@ -108,4 +108,11 @@ Historyczne M2.2/M2.3 zaakceptowano w `d17717b` po zamknięciu IR-M23-01–05/R0
 M5 backend routing (OSRM + existing Engine facade), configuration/target pins and
 executed REST contracts: [routing operations](docs/operations/ROUTING.md),
 [ADR020](docs/architecture/adr/020-routing-navigation.md). Plans are not
-reservations or approved field navigation; Angular/M6 is not implemented.
+reservations or approved field navigation.
+
+M6 now provides the Angular driver and authenticated operator application in
+`apps/web`, over the real REST/SSE/Identity/routing APIs. Build and launch the
+HTTPS Podman gateway with `python3 tools/backend/local.py web` after preparing
+the existing management environment. See [frontend operations](docs/operations/FRONTEND.md)
+and [ADR021](docs/architecture/adr/021-frontend-interactive-map.md) for the stack,
+workflow, coordinate/freshness rules and scoped browser verification.

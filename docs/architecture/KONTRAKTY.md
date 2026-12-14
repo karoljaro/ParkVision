@@ -475,3 +475,33 @@ Qualified FREE is eligible only in the live audience; demonstration must be
 explicit, confirmed, non-held and unexpired. UNKNOWN/stale/occupied never become
 live FREE. Plans remain `travel_plan_demonstration`, including routes to qualified
 observations. Field navigation approval is a separate unmet operational gate.
+
+## M6 execution note — 13 December 2026
+
+The Angular application consumes `contracts/generated/public-v1.d.ts`, generated
+from the executed OpenAPI. Its availability implementation uses the accepted
+M3.1 full-snapshot SSE profile, conservative server-clock bounds, original
+absolute expiry, matching immutable maps and reset/reconnect/background
+invalidation. Heartbeats never renew state. Public driver coordinates/tokens
+and authentication secrets remain memory-only.
+
+The only new HTTP surface is GET
+`/api/v1/operator/parkings/{parkingId}/deployments`, returning the latest 50
+`DeploymentDto` values in descending configuration revision order. It requires
+the same authenticated parking read scope/RLS as GET operation-by-ID and is
+no-store. It exposes the existing catalog/desired/observed/failure projection,
+not an alternate status model or writer. Unknown/unassigned parking is hidden;
+no history permission is required to recover a current operation after reload.
+Locally produced apply/start/stop/restart deadlines are floored to microseconds
+before both DB and Protobuf writes, preserving the existing strict time parser.
+No source timestamp or qualification rule is relaxed. [ADR021](adr/021-frontend-interactive-map.md).
+
+
+#### M6 correction: authoritative account security state
+
+Authenticated `UserSession` returned by login and `/api/v1/auth/me` includes the
+required boolean `mfa_enabled`, read from the current Identity user's
+`TwoFactorEnabled`. No authenticator secret or recovery data is added to this
+projection. Password change retains the existing
+`password_changed_sign_in_required` response and backend sign-out; the frontend
+must discard its session, CSRF token and pending mutation keys and require sign-in.

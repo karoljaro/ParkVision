@@ -824,3 +824,16 @@ settings/closure ownership, entrance/target checks and evidence limits. The
 [runbook](../operations/ROUTING.md) documents the small real OSRM setup and public
 map/topology API. Backend routing is a travel plan, never a reservation or field
 navigation approval. Source Engine algorithm/CV release is unchanged.
+
+### M6 execution note — 13 December 2026
+
+The explicit M6 assignment implements the driver/operator CSR frontend in
+`apps/web`. [ADR021](adr/021-frontend-interactive-map.md) supersedes the earlier
+Material/MapLibre proposals with native controls/CSS, on-demand Leaflet ESM
+geography and a frame-aware SpatialMap SVG adapter. Strict generated DTOs,
+REST/SSE clock/expiry/reset behavior, M5 revalidation and the existing M4 exact
+configuration workflow remain authoritative. The HTTPS Nginx gateway joins the
+accepted Podman environment. See [frontend operations](../operations/FRONTEND.md).
+One bounded deployments-list read restores desired/observed after page reload;
+command deadline precision is aligned with the existing microsecond contract.
+No Engine CV, source classification, M7 or Analytics changes are introduced.

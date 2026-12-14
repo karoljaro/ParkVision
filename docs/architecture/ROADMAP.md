@@ -12,6 +12,20 @@
 | M7 | Operacje, backup, metryki i release | Próby odtworzenia i ograniczenia field/live |
 | Później | Parking Analytics | Osobny prywatny worker i agregaty, historia M2, brak analityki w ścieżce kwalifikacji |
 
+## M6 — frontend implementation (13 December 2026)
+
+The explicit M6 assignment implements the complete Angular driver and operator
+application over accepted M1/M3/M4/M5 APIs, with real SpatialMap SVG, optional
+Leaflet geography, safe REST/SSE freshness and M5 road/internal travel plans.
+Identity/TOTP, administration/grants, exact-byte configuration drafts/packages,
+approval, activation, observed reconciliation, lifecycle and audit use the real
+M4 workflow. One bounded authorized deployments-list read supports page reload;
+locally created command deadlines now satisfy the existing microsecond wire
+contract. See [ADR021](adr/021-frontend-interactive-map.md) and
+[frontend operations](../operations/FRONTEND.md). Verification, screenshots,
+performance measurements and the terminal M6 verdict are outside the repository.
+No M7, Analytics, independent review or field qualification is started.
+
 M0 jest obowiązkową bramką przed implementacją M1. Kolejne etapy nie są dorozumianie autoryzowane. Raport wykonania i dokładne dowody są poza repozytorium. Demonstratory Collingwood/ClearPix nie mają zatwierdzenia terenowego ani kwalifikowanej dostępności. Katalog zachowuje IANA timezone i niezmienny kontekst konfiguracji członkostwa; właściwe zdarzenia są M2.
 
 ## Package 2 — wykonawczy podział po M2.0

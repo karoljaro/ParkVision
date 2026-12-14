@@ -1,5 +1,11 @@
 # M4 — Identity, operator and configuration
 
+M6 adds the actual [frontend workspace](FRONTEND.md). It uses the M4 workflow
+below; the authenticated deployments-list GET returns the latest 50 projections
+per parking so desired/observed state survives a browser reload. Source timestamps
+remain strict; newly created command deadlines are serialized at microsecond
+precision to match PostgreSQL and the existing control-wire parser.
+
 The existing ASP.NET Core monolith owns Identity, parking grants, drafts,
 authenticated decisions, activation and the append-only audit. There is no
 public registration, external IAM, Angular application, routing implementation
