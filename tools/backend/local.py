@@ -1,4 +1,9 @@
-"""Reproducible, loopback-only Podman environment. Never touches Engine or Git."""
+"""Reproducible, loopback-only Podman environment. Never touches Git."""
+import sys
+if '--work' in sys.argv:
+ from operations import main
+ main()
+ raise SystemExit(0)
 import argparse,os,secrets,subprocess,time,urllib.request
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];COMPOSE=ROOT/'deploy/compose';ENV=COMPOSE/'.env'
@@ -81,7 +86,12 @@ if a.action in ['up','demo','integration','management','routing','web']:
  if data.get('PARKVISION_WEB')=='true':
   compose('build','web');compose('up','-d','web');print('Web: '+data['PARKVISION_OPERATOR_ORIGIN'])
 elif a.action=='status':compose('ps')
-elif a.action=='stop':compose('stop')
+elif a.action=='stop':
+ # Stop and await the API before its DB: concurrent Compose stop raced Npgsql.
+ if data.get('PARKVISION_WEB')=='true':compose('stop','web')
+ compose('stop','api')
+ if data.get('PARKVISION_ROUTING')=='true':compose('stop','osrm')
+ compose('stop','db')
 elif a.action=='test':
  if not a.evidence:raise SystemExit('--evidence outside repository required')
  evidence=a.evidence.resolve()

@@ -1,8 +1,14 @@
 FROM docker.io/library/nginx:1.30.9-alpine@sha256:e34b30a4e3653605a212b827a52133b54fb40b187547e5899ecd5f0cbe5f9e90
+# Nginx's special stderr target does not reopen /proc/self/fd through a
+# distribution symlink (which fails with rootless Podman log pipes).
+# Request URI logging is disabled at the outer HTTP context as well.
+RUN sed -i 's|error_log  /var/log/nginx/error.log notice;|error_log stderr warn;|; s|access_log  /var/log/nginx/access.log  main;|access_log off;|' /etc/nginx/nginx.conf
 # Build with the installed pinned Angular toolchain: npm ci && npm run build.
 # No Node process, credentials, source maps or API originals are served.
 COPY dist/parkvision-web/browser/ /usr/share/nginx/html/
 COPY dist/parkvision-web/3rdpartylicenses.txt /usr/share/nginx/html/3rdpartylicenses.txt
+RUN chmod -R a+rX /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 ENV PARKVISION_API_UPSTREAM=api:8443 PARKVISION_API_TLS_NAME=localhost PARKVISION_WEB_LISTEN=8444
 EXPOSE 8444
+CMD ["nginx", "-g", "daemon off;", "-e", "stderr"]

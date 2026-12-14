@@ -31,7 +31,7 @@ server {
         proxy_read_timeout 45s;
         access_log off;
         # Never log URI scopes, route bodies, positions, cookies or tokens.
-        error_log /dev/stderr crit;
+        error_log stderr crit;
     }
     location ~ ^/(operations|health|openapi|parkvision\.integration) { return 404; }
     location / { try_files $uri $uri/ /index.html; expires -1; }
