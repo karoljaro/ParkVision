@@ -516,3 +516,28 @@ must discard its session, CSRF token and pending mutation keys and require sign-
 [ADR 023](adr/023-local-guidance.md) defines optional M4 routing links,
 revision-bound public plans, RoutingQuery field 9 and local private camera
 frames. The generated public v1 schema includes the three additional GETs.
+
+## Parking history and driver actions
+
+Public routing capabilities add enabled links (display name, node, revision-bound path).
+RouteRequest.road_only defaults to false. True selects an approved road entrance through
+OSRM and omits the internal request. The global driver screen uses this option.
+The local screen continues to use [ADR 023](adr/023-local-guidance.md).
+
+GET /api/v1/operator/parkings/{parkingId}/occupancy-history?hours=168&mode=inferred
+uses Identity, history permission and parking RLS. Hours are 24 or 168, with 720 also available in synthetic mode. Modes observed
+and inferred read the current catalog revision and audience. The most recent reduced
+recording is isolated by replay run. History is asynchronous and never supplies
+current availability. Synthetic mode is available only in the demonstration audience.
+It builds intervals in memory for the seven days starting 7 December 2026 in parking
+time. The 24-hour option selects the end of that week. No persistence or ingest path.
+
+ParkingReport returns clipped half-open intervals and M2.3 duration buckets in
+microseconds. The archived collection contains separately verified overlapping
+whole buckets and must never be added to the clipped view. No transitions are
+reconstructed from retained summaries. Hourly boundaries are UTC, local days use
+the reducer's archived rules. Occupancy divides occupied duration by occupied plus
+free. Coverage divides known duration by period duration times configured spaces.
+No known time means no occupancy value. Requests cover up to 128 current spaces
+and 20000 combined stored rows. Larger requests fail explicitly with HTTP 422.
+Apply deploy/compose/management-role.sql via the standard M7 launcher after migrations.

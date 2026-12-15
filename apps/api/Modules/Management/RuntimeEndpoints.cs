@@ -13,6 +13,7 @@ public static partial class ManagementEndpoints
     static void MapRuntime(RouteGroupBuilder op)
     {
         MapViews(op);
+        op.MapGet("/parkings/{parkingId}/occupancy-history",ParkingHistory.Read).Contract<ParkingReport>("parkingHistory");
         op.MapGet("/parkings/{parkingId}/permissions",async(string parkingId,HttpContext h,ManagementService s,CancellationToken ct)=>
         {
             var id=DomainId.Decode(parkingId);var u=await s.Scope(h,id,"read",ct);

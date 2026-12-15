@@ -185,7 +185,7 @@ test('UX01/02 ClearPix visual aliases are unique; original names and selected de
     await expect(page.getByLabel('Selected parking', { exact: true })).toHaveValue(
       'm6-road-fixture',
     );
-    await page.getByRole('link', { name: 'Starting point & journey' }).click();
+    await page.getByRole('link', { name: 'Directions to parking' }).click();
     await expect(page.locator('#journey-form')).toBeFocused();
     expect(page.url()).toContain('/parking/' + token('m6-road-fixture'));
     await shot(page, 'mobile-arrival', info.project.name);
@@ -352,10 +352,10 @@ test('UX08 road-only plan remains available for an unknown selected space withou
   await page.getByText('Or enter a starting point', { exact: true }).click();
   await page.getByLabel('Latitude', { exact: true }).fill('43.7367');
   await page.getByLabel('Longitude', { exact: true }).fill('7.4219');
-  await expect(page.getByRole('button', { name: 'Plan journey', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Plan journey', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Get directions', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Get directions', exact: true }).click();
   await expect(page.locator('.route-result')).toContainText('Road route to the approved entrance');
-  await expect(page.locator('.route-result')).toContainText('unavailable geometry');
+  await expect(page.locator('.route-result')).toContainText('km by road');
   await expect(page.locator('pv-parking-plan .route-line')).toHaveCount(0);
   await page.locator('.route-result').scrollIntoViewIfNeeded();
   await shot(page, 'road-only-plan', info.project.name);

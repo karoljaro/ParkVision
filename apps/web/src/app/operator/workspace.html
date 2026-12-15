@@ -66,6 +66,7 @@
       Runtime & diagnostics
     </button>
     @if (permissions()?.history) {
+<button type="button" [class.active]="tab()==='stats'" (click)="tab.set('stats')">Parking history</button>
       <button
         type="button"
         [class.active]="tab() === 'history'"
@@ -77,7 +78,8 @@
     }
   </nav>
   @switch (tab()) {
-    @case ('views') {
+    @case ('stats') { @if(permissions()?.history){<pv-statistics [parking]="p"/>} }
+@case ('views') {
       <pv-views
         [parking]="p.id"
         [operate]="permissions()?.operate === true"

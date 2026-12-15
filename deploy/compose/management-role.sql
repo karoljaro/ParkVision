@@ -84,3 +84,14 @@ GRANT SELECT ON management."Drafts",public.access_points TO parkvision_ingest;
 DROP POLICY IF EXISTS machine_routing ON management."Drafts";
 CREATE POLICY machine_routing ON management."Drafts" FOR SELECT TO parkvision_ingest USING (true);
 GRANT DELETE ON engine_integration.control_commands TO parkvision_ingest;
+
+-- M2.3 read models. The worker runs as ingest or the owning history role.
+DO $$ DECLARE t text; BEGIN
+ FOREACH t IN ARRAY ARRAY['history_intervals','history_summaries','history_dimensions'] LOOP
+  EXECUTE format('ALTER TABLE engine_integration.%I ENABLE ROW LEVEL SECURITY',t);
+  EXECUTE format('DROP POLICY IF EXISTS worker_history ON engine_integration.%I',t);
+  EXECUTE format('CREATE POLICY worker_history ON engine_integration.%I TO parkvision_ingest USING (true) WITH CHECK(true)',t);
+  EXECUTE format('DROP POLICY IF EXISTS operator_history ON engine_integration.%I',t);
+  EXECUTE format('CREATE POLICY operator_history ON engine_integration.%I FOR SELECT TO parkvision_operator USING (current_setting(''parkvision.parking'',true) IN (''*'',parking_id))',t);
+ END LOOP;
+END $$;

@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/parkings/{parkingId}/occupancy-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["parkingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/parkings/{parkingId}/permissions": {
         parameters: {
             query?: never;
@@ -1012,6 +1028,22 @@ export interface components {
             /** Format: date-time */
             valid_until: null | string;
         };
+        Durations: {
+            /** Format: int64 */
+            free?: number | string;
+            /** Format: int64 */
+            occupied?: number | string;
+            /** Format: int64 */
+            unknown?: number | string;
+            /** Format: int64 */
+            stale?: number | string;
+            /** Format: int64 */
+            gap?: number | string;
+            /** Format: int64 */
+            coverage?: number | string;
+            /** Format: int64 */
+            configured?: number | string;
+        };
         Entrance: {
             id: string;
             kind: string;
@@ -1035,6 +1067,16 @@ export interface components {
         };
         HealthStatus: {
             status: string;
+        };
+        HistoryBucket: {
+            kind: string;
+            slot: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            local: string;
+            time: components["schemas"]["Durations"];
         };
         IntegrationPolicy: {
             parking_id: string;
@@ -1144,6 +1186,20 @@ export interface components {
             items: components["schemas"]["ParkingDto"][];
             next_cursor: null | string;
         };
+        ParkingReport: {
+            parking: string;
+            source: string;
+            quality: string;
+            zone: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            until: string;
+            slots: string[];
+            details: components["schemas"]["PeriodRow"][];
+            buckets: components["schemas"]["HistoryBucket"][];
+            archived: components["schemas"]["HistoryBucket"][];
+        };
         ParkingWrite: {
             name: string;
             time_zone: string;
@@ -1157,6 +1213,14 @@ export interface components {
         };
         PasswordResetRequest: {
             new_password: string;
+        };
+        PeriodRow: {
+            slot: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            state: string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -1317,6 +1381,8 @@ export interface components {
             slot_id?: null | string;
             /** @default false */
             allow_demonstration: boolean;
+            /** @default false */
+            road_only: boolean;
         };
         RouteResponse: {
             parking_id: string;
@@ -1354,6 +1420,7 @@ export interface components {
             closed_edges: string[];
             graph_sha256: null | string;
             graph: null | components["schemas"]["PublicRouteGraph"];
+            links?: null | components["schemas"]["ActiveLink"][];
         };
         RuntimeBindingDto: {
             parking_id: string;
@@ -3902,6 +3969,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorFrame"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    parkingHistory: {
+        parameters: {
+            query: {
+                hours: number | string;
+                mode: string;
+            };
+            header?: never;
+            path: {
+                /** @description Canonical ~base64url(UTF-8 domain ID) without padding. Response DTOs preserve original IDs. ADR015. */
+                parkingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParkingReport"];
                 };
             };
             /** @description Bad Request */

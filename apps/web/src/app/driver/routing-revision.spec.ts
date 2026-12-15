@@ -146,7 +146,7 @@ async function setup(initial = cap()) {
     plan: () =>
       fixture.debugElement.query(By.directive(ParkingPlan)).componentInstance as ParkingPlan,
     button: () =>
-      fixture.nativeElement.querySelector('button[aria-label="Plan journey"]') as HTMLButtonElement,
+      fixture.nativeElement.querySelector('button[aria-label="Get directions"]') as HTMLButtonElement | null,
   };
 }
 afterEach(() => {
@@ -157,7 +157,7 @@ describe('IR-M6-R01 routing follows configuration pins', () => {
   it('withdraws old topology while loading and permits road-only after graph removal without reselection', async () => {
     const s = await setup();
     expect(s.plan().graphLines()).toHaveLength(1);
-    expect(s.button().disabled).toBe(true);
+    expect(s.button()?.disabled).toBe(false);
     let release!: (v: ReturnType<typeof reply>) => void;
     s.request.mockImplementationOnce(() => new Promise((r) => (release = r)));
     s.availability.snapshot.set(snapshot(2));
@@ -165,22 +165,22 @@ describe('IR-M6-R01 routing follows configuration pins', () => {
     await s.settle();
     expect(s.plan().graphLines()).toHaveLength(0);
     expect(s.driver.capabilities()).toBeNull();
-    expect(s.button().disabled).toBe(true);
+    expect(s.button()).toBeNull();
     release(reply(cap(2, 2, false)));
     await s.settle();
     expect(s.driver.slot()).toBe('s');
-    expect(s.button().disabled).toBe(false);
+    expect(s.button()?.disabled).toBe(false);
     expect(s.plan().graphLines()).toHaveLength(0);
   });
-  it('adds a graph on revision change and refreshes the UNKNOWN-target prerequisite', async () => {
+  it('adds a graph on revision change and keeps road access independent of UNKNOWN spaces', async () => {
     const s = await setup(cap(1, 1, false));
-    expect(s.button().disabled).toBe(false);
+    expect(s.button()?.disabled).toBe(false);
     s.setCap(cap(2));
     s.availability.snapshot.set(snapshot(2));
     s.availability.map.set(map(2));
     await s.settle();
     expect(s.plan().graphLines()).toHaveLength(1);
-    expect(s.button().disabled).toBe(true);
+    expect(s.button()?.disabled).toBe(false);
   });
   it('refreshes closures on configuration-only changes; occupancy does not fetch again or reset zoom', async () => {
     const s = await setup();
@@ -244,7 +244,7 @@ describe('IR-M6-R01 routing follows configuration pins', () => {
       await s.settle();
       expect(s.driver.capabilities()).toBeNull();
       expect(s.plan().graphLines()).toHaveLength(0);
-      expect(s.button().disabled).toBe(true);
+      expect(s.button()).toBeNull();
     });
   it('renderer rejects mismatching parking, map and configuration pins', () => {
     const f = TestBed.createComponent(ParkingPlan);

@@ -1,0 +1,209 @@
+<section class="panel padded">
+  <div class="controls">
+    <label
+      >History source<select [value]="source()" (change)="setSource($any($event.target).value)">
+        @if (parking().audience === 'demonstration') {
+          <option value="inferred">Engine · demonstration estimates</option>
+          <option value="synthetic">Synthetic demonstration data</option>
+        }
+        <option value="observed">Engine · observed</option>
+      </select></label
+    >
+    <label
+      >Period<select [value]="hours()" (change)="hours.set(+$any($event.target).value)">
+        <option value="24">
+          {{ source() === 'synthetic' ? 'Final 24 hours' : 'Last 24 hours' }}
+        </option>
+        <option value="168">{{ source() === 'synthetic' ? 'Full 7 days' : 'Last 7 days' }}</option>
+        @if (source() === 'synthetic') {
+          <option value="720">Full 30 days</option>
+        }
+      </select></label
+    >
+    <button class="quiet" (click)="reload.update(increment)">Refresh</button>
+  </div>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  } @else if (data(); as d) {
+    @if (stats(); as s) {
+      <h2>
+        {{
+          d.source === 'synthetic'
+            ? 'Synthetic demonstration data'
+            : 'Engine · ' + d.source + ' · ' + d.quality
+        }}
+      </h2>
+      <p>{{ stamp(d.from) }} – {{ stamp(d.until) }} · {{ d.zone }}</p>
+      @if (d.source === 'demonstration') {
+        <p>
+          Latest recorded run in this period · current configuration only. History may lag camera
+          updates.
+        </p>
+      }
+      @if (!d.details.length || s.incomplete) {
+        <p class="notice">
+          Detailed history unavailable for some or all of this period. Charts use available details
+          only. Retained daily totals appear below when available.
+        </p>
+      }
+      <div class="metrics">
+        <div>
+          Average occupancy<b>{{ pct(s.all.rate) }}</b>
+        </div>
+        <div>
+          Observation coverage<b>{{ pct((100 * s.all.known) / s.possible) }}</b>
+        </div>
+        <div>
+          Busiest hour<b>{{ s.peak?.name ?? 'No data' }}</b
+          >{{ pct(s.peak?.rate ?? null) }}
+        </div>
+        <div>
+          Quietest hour<b>{{ s.low?.name ?? 'No data' }}</b
+          >{{ pct(s.low?.rate ?? null) }}
+        </div>
+      </div>
+      <p>
+        Occupied share of confirmed time · {{ duration(s.all.known) }} covered ·
+        {{ duration(s.all.gap) }} GAP · {{ duration(s.possible - s.all.known) }} missing or
+        uncertain, including gaps (space-time)
+      </p>
+      @if (s.byHour.length) {
+        <div class="charts">
+          <article>
+            <h3>Occupancy by local hour</h3>
+            <div class="bars">
+              @for (b of s.byHour; track b.name) {
+                <div
+                  [title]="b.name + ' · ' + pct(b.rate)"
+                  [attr.aria-label]="b.name + ' ' + pct(b.rate)"
+                >
+                  <i [style.height.%]="b.rate ?? 0"></i><small>{{ b.name.slice(0, 2) }}</small>
+                </div>
+              }
+            </div>
+          </article>
+          <article>
+            <h3>Daily occupancy</h3>
+            @for (b of s.byDay; track b.name) {
+              <div class="line">
+                <span>{{ b.name.slice(0, 3) }} {{ b.name.slice(-2) }}</span
+                ><meter min="0" max="100" [value]="b.rate ?? 0"></meter>{{ pct(b.rate) }}
+              </div>
+            }
+          </article>
+        </div>
+        <details>
+          <summary>Hourly timeline · {{ d.zone }}</summary>
+          @for (b of d.buckets; track $index) {
+            @if (b.kind === 'parking_hour') {
+              <div class="line">
+                <span>{{ b.local }}</span
+                ><meter
+                  min="0"
+                  max="100"
+                  [value]="(+(b.time.occupied ?? 0) * 100) / (+(b.time.coverage ?? 0) || 1)"
+                ></meter
+                >{{
+                  +(b.time.coverage ?? 0)
+                    ? pct((+(b.time.occupied ?? 0) * 100) / +(b.time.coverage ?? 1))
+                    : 'No data'
+                }}
+              </div>
+            }
+          }
+        </details>
+        <h3>Occupied time by space</h3>
+        @for (b of s.bySlot; track b.name) {
+          <div class="line">
+            <button class="quiet" (click)="selected.set(b.name)">{{ b.name }}</button
+            ><meter min="0" [max]="s.possible / d.slots.length" [value]="b.busy"></meter
+            >{{ b.known ? duration(b.busy) : 'No data' }}
+          </div>
+        }
+      }
+      <article class="detail">
+        <h3>Space history</h3>
+        <label
+          >Space<select [value]="selected()" (change)="selected.set($any($event.target).value)">
+            @for (slot of d.slots; track slot) {
+              <option [value]="slot">{{ slot }}</option>
+            }
+          </select></label
+        >
+        @if (d.source !== 'synthetic') {
+          <p>Current availability · {{ feed.views().get(selected())?.label ?? 'Unknown' }}</p>
+        }
+        @if (s.detail.length) {
+          <p>
+            Occupied {{ duration(s.one.busy) }} · Free {{ duration(s.one.free) }} · GAP
+            {{ duration(s.one.gap) }} · Occupancy {{ pct(s.one.rate) }}
+          </p>
+        } @else {
+          <p>No detailed intervals for this space</p>
+        }
+        @if (s.recent; as last) {
+          <p>
+            Last recorded interval · {{ last.state }} from {{ stamp(last.start) }} to
+            {{ stamp(last.end) }}. Times are clipped to the selected period.
+          </p>
+          @if (s.lastChange; as change) {
+            <p>Last recorded change · {{ stamp(change.start) }} → {{ change.state }}</p>
+          }
+          <p>Recorded span · {{ stamp(s.detail[0].start) }} – {{ stamp(last.end) }}</p>
+          <div class="timeline">
+            @for (r of s.detail; track $index) {
+              <i
+                [class]="r.state"
+                [title]="r.state + ' ' + stamp(r.start)"
+                [style.left.%]="position(r.start)"
+                [style.width.%]="position(r.end) - position(r.start)"
+              ></i>
+            }
+          </div>
+          <p>
+            Dark green · occupied &nbsp; Mint · free &nbsp; Amber · GAP &nbsp; Grey · uncertain or
+            missing
+          </p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>From</th>
+                  <th>Until</th>
+                  <th>State</th>
+                  <th>Duration</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of s.detail.slice().reverse(); track $index) {
+                  <tr>
+                    <td>{{ stamp(r.start) }}</td>
+                    <td>{{ stamp(r.end) }}</td>
+                    <td>{{ r.state }}</td>
+                    <td>{{ duration(elapsed(r.start, r.end)) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (s.archive.length) {
+          <details [open]="!s.detail.length">
+            <summary>
+              Verified daily aggregates · full local buckets overlapping this period
+            </summary>
+            @for (b of s.archive; track b.start) {
+              <p>
+                {{ b.local }} · occupied {{ duration(+(b.time.occupied ?? 0)) }} · free
+                {{ duration(+(b.time.free ?? 0)) }} · missing
+                {{ duration(+(b.time.configured ?? 0) - +(b.time.coverage ?? 0)) }}
+              </p>
+            }
+          </details>
+        }
+      </article>
+    }
+  } @else {
+    <p>Loading history…</p>
+  }
+</section>

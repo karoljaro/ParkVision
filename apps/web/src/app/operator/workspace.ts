@@ -1,3 +1,4 @@
+import {Statistics} from './statistics';
 import { Views } from './views';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,10 +9,10 @@ import { ParkingPlan } from '../maps/parking-plan';
 import { sourcePreview, SourceMap } from './source-map';
 
 class ViewChanged extends Error {}
-type Tab = 'views' | 'overview' | 'drafts' | 'runtime' | 'history';
+type Tab = 'stats' | 'views' | 'overview' | 'drafts' | 'runtime' | 'history';
 @Component({
   selector: 'pv-workspace',
-  imports: [FormsModule, ParkingPlan, Views],
+  imports: [FormsModule, ParkingPlan, Views,Statistics],
   templateUrl: './workspace.html',
   styleUrl: './workspace.scss',
 })

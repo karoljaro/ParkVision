@@ -18,14 +18,17 @@ public static partial class ManagementEndpoints
                 await store.Read(id,ct)??throw new ManagementProblem(404,"unavailable");
         } catch(RoutingProblem){throw new ManagementProblem(404,"unavailable");}
     }
+    internal static ActiveLink[] Links(string id,RoutingContext active)=>
+        (active.Configuration?.Links??[]).Where(x=>x.Enabled).Select(x=>
+            new ActiveLink(x.Name,x.Start,$"/drive/{DomainId.Encode(id)}.{active.Pins.ConfigurationRevision}.{x.Key}")).ToArray();
+
     static void MapViews(RouteGroupBuilder op)
     {
         op.MapGet("/parkings/{parkingId}/links",async(string parkingId,HttpContext h,ManagementService s,CancellationToken ct)=>{
             var id=DomainId.Decode(parkingId);
             await s.Scope(h,id,"read",ct);
             var active=await Active(h,id,ct);
-            return Results.Ok((active.Configuration?.Links??[]).Where(x=>x.Enabled).Select(x=>
-                new ActiveLink(x.Name,x.Start,$"/drive/{parkingId}.{active.Pins.ConfigurationRevision}.{x.Key}")).ToArray());
+            return Results.Ok(Links(id,active));
         }).Contract<ActiveLink[]>("activeLinks");
         op.MapGet("/parkings/{parkingId}/frames/{cameraId}",async(string parkingId,string cameraId,HttpContext h,ManagementService s,CancellationToken ct)=>{
             var id=DomainId.Decode(parkingId);

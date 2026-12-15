@@ -109,7 +109,7 @@ test('IR-M6-R01 refreshes removed/added graph and closures on the open page', as
     await page.goto('/parking/' + token(id));
     await expect(page.locator('.graph-edge')).toHaveCount(graph.edges.length);
     await page.locator('pv-parking-plan g.slot').click();
-    await expect(page.getByRole('button', { name: 'Plan journey', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Get directions', exact: true })).toBeEnabled();
     const initial = {
       map: await page.locator('.plan-foot').innerText(),
       edges: await page.locator('.graph-edge').count(),
@@ -122,11 +122,11 @@ test('IR-M6-R01 refreshes removed/added graph and closures on the open page', as
     await expect(page.locator('.plan-foot')).toContainText('Map ' + map.revision);
     await expect.poll(() => captured).toBeGreaterThan(0);
     await expect(page.locator('.graph-edge')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Plan journey', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Get directions', exact: true })).toHaveCount(0);
     hold = false;
     release();
-    await expect(page.getByRole('button', { name: 'Plan journey', exact: true })).toBeEnabled();
-    await expect(page.getByLabel('Parking space', { exact: true })).toHaveValue('s');
+    await expect(page.getByRole('button', { name: 'Get directions', exact: true })).toBeEnabled();
+    await expect(page.locator('pv-parking-plan g.selected')).toHaveCount(1);
     const roadOnly = await call(admin, 'GET', '/api/v1/parkings/' + token(id) + '/routing');
     expect(roadOnly.graph).toBeNull();
     await page.getByText('Or enter a starting point', { exact: true }).click();
@@ -135,14 +135,15 @@ test('IR-M6-R01 refreshes removed/added graph and closures on the open page', as
     const response = page.waitForResponse(
       (r) => r.url().endsWith('/routing/routes') && r.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Plan journey', exact: true }).click();
+    await page.getByRole('button', { name: 'Get directions', exact: true }).click();
     const route = await (await response).json();
     expect(route.status).toBe('entrance_only');
-    expect(route.internal.status).toBe('unavailable_geometry');
-    await page.locator('.journey-grid').scrollIntoViewIfNeeded();
+    expect(route.internal.status).toBe('not_requested');
+    await page.locator('#journey-form').scrollIntoViewIfNeeded();
     await page.screenshot({
       path: join(work, 'evidence', 'routing-removed-' + info.project.name + '.png'),
     });
+    await page.getByRole('button',{name:/Parking plan/}).first().click();
     // The existing immutable map/config contract requires a new map revision
     // for each settings change, even when coordinates themselves stay the same.
     map.revision = Number(map.revision) + 1;
@@ -151,7 +152,7 @@ test('IR-M6-R01 refreshes removed/added graph and closures on the open page', as
     settings.routing.entrances = entrances;
     await activate();
     await expect(page.locator('.graph-edge')).toHaveCount(graph.edges.length);
-    await expect(page.getByRole('button', { name: 'Plan journey', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Get directions', exact: true })).toBeEnabled();
     const fit = await page.locator('svg.parking-svg').getAttribute('viewBox');
     await page.getByRole('button', { name: 'Zoom in plan' }).click();
     settings.routing.closed_edges = [graph.edges[0].id];
@@ -162,7 +163,7 @@ test('IR-M6-R01 refreshes removed/added graph and closures on the open page', as
     expect(await page.locator('svg.parking-svg').getAttribute('viewBox')).toBe(fit);
     const final = await call(admin, 'GET', '/api/v1/parkings/' + token(id) + '/routing');
     expect(final.closed_edges).toEqual(settings.routing.closed_edges);
-    await expect(page.getByLabel('Parking space', { exact: true })).toHaveValue('s');
+    await expect(page.locator('pv-parking-plan g.selected')).toHaveCount(1);
     await page.locator('pv-parking-plan').scrollIntoViewIfNeeded();
     await page.screenshot({
       path: join(work, 'evidence', 'routing-closures-' + info.project.name + '.png'),

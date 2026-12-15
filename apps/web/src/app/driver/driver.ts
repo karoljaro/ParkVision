@@ -72,7 +72,7 @@ export class Driver implements OnDestroy {
   readonly browseParkings = signal(false);
   latitude: string | number = '';
   longitude: string | number = '';
-  allowDemonstration = false;
+
   private cards = new Map<string, Freshness>();
   private destroyed = false;
   private routeGeneration = 0;
@@ -139,13 +139,6 @@ export class Driver implements OnDestroy {
       views.filter((s) => s.state === 'unknown' || s.state === 'stale').length
     );
   });
-  readonly selectedView = computed(() =>
-    this.slot() ? (this.availability.views().get(this.slot()!) ?? null) : null,
-  );
-  readonly slotLabel = computed(
-    () => this.availability.map()?.slots.find((s) => s.id === this.slot())?.label ?? this.slot(),
-  );
-
   constructor() {
     document.addEventListener('visibilitychange', this.visibility);
     window.addEventListener('offline', this.offline);
@@ -316,7 +309,6 @@ export class Driver implements OnDestroy {
   }
   selectSlot(id: string) {
     this.slot.set(id);
-    this.clearRoute('Target changed. Plan your journey when ready.');
   }
   showGeography() {
     this.geographicLoaded.set(true);
@@ -372,9 +364,9 @@ export class Driver implements OnDestroy {
     this.clearRoute('Starting point changed.');
     return true;
   }
-  async plan(automatic = false) {
+  async plan() {
     if (!this.selected() || this.planning() || !this.connected || !this.setOrigin()) return;
-    if (automatic) this.slot.set(null);
+
     const generation = ++this.routeGeneration,
       id = this.selected()!.id;
     this.planning.set(true);
@@ -386,8 +378,7 @@ export class Driver implements OnDestroy {
           method: 'POST',
           body: {
             origin: this.origin(),
-            slot_id: this.slot(),
-            allow_demonstration: this.allowDemonstration,
+            road_only: true,
           },
         },
       );
@@ -404,6 +395,7 @@ export class Driver implements OnDestroy {
         this.routeClock = { wall: Date.now(), mono: performance.now() };
         this.lastRevalidation = performance.now();
         this.routePlan.set(plan);
+        this.showGeography();
         if (plan.internal.slot_id) this.slot.set(plan.internal.slot_id);
         await this.revalidate();
       }
@@ -416,10 +408,7 @@ export class Driver implements OnDestroy {
   private planMessage(plan: RoutePlan) {
     const messages: Record<string, string> = {
       route: 'Your travel plan is ready.',
-      entrance_only:
-        'Road route to the approved entrance. Internal route: ' +
-        plan.internal.status.replaceAll('_', ' ') +
-        '.',
+      entrance_only: 'Road route to the approved entrance.',
       no_approved_entrance: 'No approved road entrance is available for this parking.',
       outside_region: 'Your starting point is outside the available road region.',
       no_route: 'No road route was found.',

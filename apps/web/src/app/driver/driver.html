@@ -179,12 +179,19 @@
           >
         </div>
         <div class="map-actions">
-          <span>{{
-            slot() ? 'Selected: ' + slotLabel() : 'Select a space or choose an automatic target'
-          }}</span>
-          <a class="quiet" href="#journey-form" (click)="focusJourney($event)"
-            >Starting point & journey ↓</a
-          >
+          @if (capabilities()?.links?.length) {
+            <strong>At the parking entrance?</strong>
+            @for (link of capabilities()?.links; track link.path) {
+              <a class="primary" [href]="link.path">Find a space · {{ link.name }} →</a>
+            }
+          } @else {
+            <span>View space availability on the plan</span>
+          }
+          @if (capabilities()?.entrances?.length) {
+            <a class="quiet" href="#journey-form" (click)="focusJourney($event)"
+              >Directions to parking ↓</a
+            >
+          }
         </div>
         <p class="freshness-summary" role="status">
           {{
@@ -251,37 +258,9 @@
           }
         </div>
       </div>
-      <div class="journey-grid" id="journey-form" tabindex="-1">
-        <section class="journey-card">
-          <p class="eyebrow">01 / Choose your space</p>
-          <h3>{{ slot() ? 'Space ' + slotLabel() : 'A space that works for you' }}</h3>
-          <p>
-            {{
-              selectedView()?.label ||
-                'Select a space on the plan, or let us find an available target.'
-            }}
-          </p>
-          <label
-            >Parking space<select
-              aria-label="Parking space"
-              [ngModel]="slot()"
-              (ngModelChange)="selectSlot($event)"
-            >
-              <option [ngValue]="null">Automatic target</option>
-              @for (s of availability.map()?.slots ?? []; track s.id) {
-                <option [value]="s.id">
-                  {{ s.label || s.id }} · {{ availability.views().get(s.id)?.label || 'Unknown' }}
-                </option>
-              }
-            </select></label
-          >
-          <p class="small muted">
-            A selection is not a reservation. Availability can change before you arrive.
-          </p>
-        </section>
-        <section class="journey-card">
-          <p class="eyebrow">02 / Plan your arrival</p>
-          <h3>A clearer way in</h3>
+      @if (capabilities()?.entrances?.length) {
+        <section class="journey-card" id="journey-form" tabindex="-1">
+          <h3>Directions to the parking entrance</h3>
           <button
             type="button"
             class="quiet location-button"
@@ -313,56 +292,17 @@
           @if (locationMessage()) {
             <p class="small" role="status">{{ locationMessage() }}</p>
           }
-          @if ((availability.audience() ?? p.quality) === 'demonstration') {
-            <label class="check"
-              ><input type="checkbox" [(ngModel)]="allowDemonstration" /> Include confirmed
-              demonstration estimates</label
-            >
-          }
-          <div class="button-row">
-            <button
-              type="button"
-              class="primary"
-              aria-label="Plan journey"
-              (click)="plan()"
-              [disabled]="
-                planning() ||
-                !capabilities()?.entrances?.length ||
-                (!!capabilities()?.graph && !!slot() && !selectedView()?.eligible)
-              "
-            >
-              {{ planning() ? 'Planning…' : 'Plan journey' }} <span>↗</span></button
-            ><button
-              class="quiet"
-              type="button"
-              (click)="plan(true)"
-              [disabled]="planning() || !capabilities()?.entrances?.length"
-            >
-              Choose for me
-            </button>
-          </div>
-          @if (capabilities()?.entrances?.length && !capabilities()?.graph) {
-            <p class="small muted">
-              Road route to an approved entrance is available. Internal routing is not configured;
-              no space reservation or internal guidance is implied.
-            </p>
-          }
-          @if (capabilities()?.graph && slot() && !selectedView()?.eligible) {
-            <p class="small muted">
-              This space is not currently eligible. Choose an automatic target or another fresh
-              available space.
-            </p>
-          }
-          @if (!capabilities()) {
-            <p class="small muted" role="status">{{ routingStatus() }}</p>
-          }
-          @if (capabilities() && !capabilities()?.entrances?.length) {
-            <p class="small muted">
-              No approved road entrance is currently configured. The local plan remains available.
-            </p>
-          }
+          <button
+            type="button"
+            class="primary"
+            aria-label="Get directions"
+            (click)="plan()"
+            [disabled]="planning()"
+          >
+            {{ planning() ? 'Planning…' : 'Get directions' }} ↗
+          </button>
         </section>
-      </div>
+      }
       @if (routeStatus()) {
         <section class="route-result" role="status">
           <span class="route-icon">↗</span>
@@ -377,13 +317,6 @@
                   {{ plan.entrance_id }}
                 </p>
               }
-              @if (plan.internal.status === 'route') {
-                <p>
-                  Target {{ plan.internal.slot_id }} · internal cost {{ plan.internal.cost }}
-                  {{ plan.internal.weight_units }}
-                </p>
-              }
-              <button type="button" class="quiet" (click)="revalidate()">Recheck target</button>
             }
           </div>
         </section>

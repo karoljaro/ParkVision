@@ -67,8 +67,8 @@ test('recorded maps, search, keyboard selection, responsive layout and accessibi
   const slot = page.locator('pv-parking-plan g[role=button]').first();
   await slot.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: /Space R/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Plan journey', exact: true })).toBeDisabled();
+  await expect(slot).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button', { name: 'Get directions', exact: true })).toHaveCount(0);
   await screenshot(page, 'driver-local-plan', info.project.name);
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   writeFileSync(
@@ -110,7 +110,7 @@ test('geography uses backend coordinates, displays attribution and survives unav
   await expect(page.getByRole('group', { name: 'Interactive parking plan' })).toBeVisible();
 });
 
-test('real SSE, demonstration status, internal/road routing, target change and expiry', async ({
+test('real SSE, demonstration status, road-only routing, availability change and expiry', async ({
   page,
   context,
 }, info) => {
@@ -120,17 +120,17 @@ test('real SSE, demonstration status, internal/road routing, target change and e
   await page.getByText('Or enter a starting point', { exact: true }).click();
   await page.getByLabel('Latitude', { exact: true }).fill('43.7367');
   await page.getByLabel('Longitude', { exact: true }).fill('7.4219');
-  await page.getByLabel('Include confirmed demonstration estimates').check();
-  await page.getByRole('button', { name: 'Plan journey', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your travel plan is ready.' })).toBeVisible({
+
+  await page.getByRole('button', { name: 'Get directions', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Road route to the approved entrance.' })).toBeVisible({
     timeout: 20000,
   });
-  await expect(page.locator('.route-result')).toContainText('Target s');
-  await expect(page.locator('pv-parking-plan .route-line')).toHaveCount(1);
+  await expect(page.locator('.route-result')).toContainText('km by road');
+  await page.getByRole('button',{name:/Parking plan/}).first().click();
   await screenshot(page, 'route-plan', info.project.name);
   state('occupied');
   await expect(page.locator('pv-parking-plan g.estimate-occupied')).toHaveCount(1);
-  await expect(page.locator('.route-result')).toContainText('Your target is no longer available');
+  await expect(page.locator('.route-result')).not.toContainText('Target s');
   await expect(page.locator('pv-parking-plan .route-line')).toHaveCount(0);
   state('held');
   await expect(page.locator('pv-parking-plan g.held')).toHaveCount(1);

@@ -34,7 +34,7 @@ public sealed partial class RoutingService(RoutingStore store,AvailabilityStore 
     public async Task<RoutingCapabilities> Capabilities(string parking,CancellationToken ct)
     {
         var c=await store.Read(parking,ct)??throw new RoutingProblem(409,"approved_configuration_required");
-        return new(parking,c.Pins,CatalogEndpoints.MapUrl(parking,c.Pins.MapId,c.Pins.MapRevision),c.Entrances.Length==0?"no_approved_entrance":c.Configuration?.Graph is null?"road_only":"travel_plan_demonstration",c.Entrances,c.Configuration?.ClosedEdges??[],c.Configuration?.Graph is {} g?WireJson.Hash(WireJson.Bytes(g)):null,c.Configuration?.Graph is {} topology?new(topology.WeightUnits,topology.Nodes,topology.Edges.Select(e=>new PublicRouteEdge(e.Id,e.From,e.To,e.Cost,e.Status)).ToArray()):null);
+        return new(parking,c.Pins,CatalogEndpoints.MapUrl(parking,c.Pins.MapId,c.Pins.MapRevision),c.Entrances.Length==0?"no_approved_entrance":c.Configuration?.Graph is null?"road_only":"travel_plan_demonstration",c.Entrances,c.Configuration?.ClosedEdges??[],c.Configuration?.Graph is {} g?WireJson.Hash(WireJson.Bytes(g)):null,c.Configuration?.Graph is {} topology?new(topology.WeightUnits,topology.Nodes,topology.Edges.Select(e=>new PublicRouteEdge(e.Id,e.From,e.To,e.Cost,e.Status)).ToArray()):null,Management.ManagementEndpoints.Links(parking,c));
     }
     public async Task<RouteResponse> Plan(string parking,RouteRequest request,CancellationToken ct)
     {
@@ -52,7 +52,7 @@ public sealed partial class RoutingService(RoutingStore store,AvailabilityStore 
             var (c,a)=await Current(parking,ct);var now=availability.Now;
             if(request.SlotId is {} slot&&!a.Snapshot.Slots.Any(s=>s.SlotId==slot))throw new RoutingProblem(404,"slot_not_found");
             if(c.Entrances.Length==0)return new(parking,"no_approved_entrance",c.Pins,null,null,Empty("unavailable_geometry"),now,null,null);
-            var candidates=Candidates(a.Snapshot,c,request.SlotId,request.AllowDemonstration,now);
+            var candidates=request.RoadOnly?Array.Empty<RoutingCandidate>():Candidates(a.Snapshot,c,request.SlotId,request.AllowDemonstration,now);
             var roads=new List<(RouteEntrance Entrance,RoadPlan Road)>();RoadPlan? failed=null;
             foreach(var e in c.Entrances)
             {
@@ -61,7 +61,7 @@ public sealed partial class RoutingService(RoutingStore store,AvailabilityStore 
             if(roads.Count==0)return new(parking,failed!.Status,c.Pins,null,failed,Empty("not_requested"),availability.Now,null,null);
             roads=roads.OrderBy(x=>x.Road.DurationS).ThenBy(x=>x.Entrance.FeatureId,StringComparer.Ordinal).ToList();
             var chosen=roads[0];var hasInternal=c.Configuration?.Graph is not null&&roads.Any(x=>x.Entrance.NodeId is not null);
-            var plan=Empty(!hasInternal?"unavailable_geometry":candidates.Length==0?"no_available_slot":"routing_unavailable");
+            var plan=Empty(request.RoadOnly?"not_requested":!hasInternal?"unavailable_geometry":candidates.Length==0?"no_available_slot":"routing_unavailable");
             foreach(var item in roads)
             {
                 if(c.Configuration?.Graph is not {} graph||item.Entrance.NodeId is null||candidates.Length==0)continue;
